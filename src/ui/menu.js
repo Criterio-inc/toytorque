@@ -82,6 +82,7 @@ export class Menu {
     this.resultShown = false;
     this.swallowUntil = 0;
     this.pad = new PadNav();
+    game.helpLong = !this.settings.helpSeen; // hela hjälprutan visas länge bara första loppet
 
     this.el = document.createElement('div');
     this.el.id = 'menu';
@@ -345,6 +346,7 @@ export class Menu {
       g.setup({ mode: 'demo', level: this.sel.level, carId: this.sel.carId });
     }, 650);
     const dusk = () => !!this.game.evening;
+    const self = this;
     const scr = {
       title: 'Välj bana',
       // Banor med kvällsvariant växlas med ◀▶; valet sparas och gäller alla lägen
@@ -360,7 +362,8 @@ export class Menu {
         preview();
       },
       onMove: (item) => { this.sel.level = item.id; this.render(); preview(); },
-      hint: '↑↓ bana · ◀▶ dag eller kväll · Enter kör · Esc tillbaka',
+      // Bara banor med kvällsvariant har pilarna
+      get hint() { return self.levels.find((l) => l.id === self.sel.level)?.evening ? '↑↓ bana · ◀▶ dag eller kväll · Enter kör · Esc tillbaka' : '↑↓ bana · Enter kör · Esc tillbaka'; },
     };
     return scr;
   }
@@ -407,6 +410,7 @@ export class Menu {
   // Får bara anropas en gång per målgång: segern sparas här
   rivalResultScreen() {
     const r = this.rival, res = recordDuel(r.id, this.game.racer.position);
+    if (res.won && !res.cars?.length) this.game.events.emit('podium', { won: true });
     const items = [];
     if (res.next) items.push({ label: `Nästa rival: ${res.next.name}`, select: () => { this.rival = res.next; this.startDuel(); } });
     items.push({ label: res.won ? 'Kör duellen igen' : 'Försök igen', select: () => this.startDuel() });
@@ -498,6 +502,7 @@ export class Menu {
     const best = g.ghost?.bestTime;
     // Tidskörning: jämför bästa varvet med banans utmaningstid (en gång per målgång)
     const tt = g.mode === 'timetrial' ? applyTimeTrial(g.levelDef.id, r.bestLap) : null;
+    if (tt?.beaten && !tt.cars?.length) g.events.emit('podium', { won: true }); // utmaningstiden slagen
     // Två spelare: vem av spelarna kom först, och båda placeringarna
     const r2 = g.p2?.racer;
     const pl = (x) => `${x.position}${ordinal(x.position)}`;
@@ -531,6 +536,7 @@ export class Menu {
       sub: newCars.length === 1 ? 'En ny bil i garaget' : `${newCars.length} nya bilar i garaget`,
       items: [{ label: 'Fortsätt', select: cont }],
       side: () => `<div class="unlockgrid">${newCars.map((id) => carCard(CARS[id], true)).join('')}</div>`,
+      enter: () => this.game.events.emit('unlock'),
       onBack: cont,
       hint: 'Enter fortsätt',
     };
@@ -609,6 +615,7 @@ export class Menu {
   cupResultScreen() {
     const c = this.cup;
     const outcome = c.record(this.game.race.racers);
+    if (outcome === 'done' || outcome === 'failed') this.game.events.emit('podium', { won: outcome === 'done' && c.won });
     const titles = { next: 'Vidare!', retry: 'Försök igen', failed: 'Utslagen', done: c.won ? `Du vann ${c.cup.name}!` : `${c.cup.name} klar` };
     const items = [];
     if (outcome === 'next') items.push({ label: `Nästa lopp: ${this._levelName(c.level)}`, select: () => this.startCupRound() });
@@ -711,7 +718,10 @@ export class Menu {
   }
 
   // Knappen som startade loppet ska inte nå det nya loppet (setup kan ta tid)
-  _swallow() { this.game.input.queue.length = 0; this.swallowUntil = performance.now() + 150; }
+  _swallow() {
+    this.game.input.queue.length = 0; this.swallowUntil = performance.now() + 150;
+    if (!this.settings.helpSeen) { this.settings.helpSeen = true; saveSettings(this.settings); }
+  }
 
   _demoBehind() { if (this.game.mode !== 'demo') this.game.setup({ mode: 'demo', level: this._randomLevel() }); }
 
@@ -838,6 +848,7 @@ function loadSettings() {
   pick('weapons', [true, false]);
   pick('shake', [true, false]);
   pick('evening', [true, false]);
+  pick('helpSeen', [true]);
   if (Number.isInteger(raw.laps)) out.laps = Math.max(1, Math.min(9, raw.laps));
   if (Number.isInteger(raw.opponents)) out.opponents = Math.max(0, Math.min(7, raw.opponents));
   return out;

@@ -22,7 +22,7 @@ import { Post } from './post.js';
 import { Dust } from '../vehicle/dust.js';
 
 // Dammfärg per bana (sand, grus, gatudamm; annars ljus däckrök)
-const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, skejtparken: 0xc4c2ba, kryssaren: 0xd8cdbd };
+const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, skejtparken: 0xc4c2ba, kryssaren: 0xd8cdbd, museet: 0x3d3748, leksaksaffaren: 0x3c4160 };
 
 // Frigör grafikkortets minne för en hel bana (geometri, material, texturer)
 // Kasserar en gammal banas grafik. Material, geometrier och texturer som
@@ -270,6 +270,7 @@ export class Game {
         mode: info.mode || (mode === 'timetrial' ? 'Tidskörning' : 'Enkelt lopp'),
         stage: info.stage, track: L.name,
         length: `${Math.round(this.track.length)} m`, laps: laps,
+        keys: 'WASD eller pilar · Mellanslag skjuter · H visar alla tangenter',
       }, this.race.introLen);
       this.raceInfo = null;
     }
@@ -277,7 +278,10 @@ export class Game {
     this.stunt = stunt ? new StuntSession({ level: this.levelDef, scene: this.levelGroup, events: this.events }) : null;
     document.body.classList.toggle('stunt-mode', stunt);
     if (stunt) this.hud.message(`${this.levelDef.name} · ★ ${this.stunt.count}/${this.stunt.total}`, { time: 3 });
-    if (!quiet) this.hud.showHelp(this.race.introLen + 5);
+    // Hjälprutan: länge första loppet, kort sedan (H visar den igen). Tiden räknas från att svepet är slut.
+    if (!quiet) this.hud.showHelp(this.helpLong ?? true ? 12 : 4);
+    this.helpLong = false;
+    this.wrongT = 0;
 
     this.camera.fov = BASE_FOV; // ny kamera utgår alltid från grund-FOV
     const groundAt = this.track.ground?.heightAt ?? null;
@@ -383,6 +387,8 @@ export class Game {
       if (car.impactCool > 0) car.impactCool -= STEP;
     }
     this.race.update(STEP);
+    // Fel håll: en signal när det börjar och sedan varannan sekund, så att man hör det utan att läsa
+    if (this.racer.wrongWay && !this.racer.finished && !this.stunt) { if ((this.wrongT -= STEP) <= 0) { this.events.emit('wrongWay'); this.wrongT = 2; } } else this.wrongT = 0;
     this._guard('Stuntbonusen', () => this.bonus?.step(STEP));
     this._guard('Spökbilen', () => this.ghost?.step());
     this._guard('Reprisen', () => this.replay?.record(STEP));
@@ -486,11 +492,12 @@ export class Game {
 
     // Skuggkameran följer bilen så skuggorna blir skarpa
     this.sun.target.position.copy(root.position);
+    if (this.carLamp?.parent) this.carLamp.position.set(root.position.x, root.position.y + 1.1, root.position.z);
     this.sun.position.copy(root.position).add(this.sunOffset);
 
     if (this.racer.lap !== this.lastLap) {
       this.lastLap = this.racer.lap;
-      if (this.racer.lap === this.race.laps && !this.racer.finished) this.hud.message('FINAL LAP!', { time: 2 });
+      if (this.racer.lap === this.race.laps && !this.racer.finished) this.hud.message('SISTA VARVET!', { time: 2 });
     }
     this.hud.update(dt, { race: this.race, racer: this.racer, vehicle: this.player, racers: this.race.racers });
     if (this.bonus) this.hud.bonus(dt, this.p1.stunt, this.racer.fx.boost > 0);

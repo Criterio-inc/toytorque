@@ -46,8 +46,8 @@ function hud2Update(g) {
   const rew = g.rewind && left != null ? `<div class="p2rew${left === 0 ? ' empty' : ''}">↶ ${left}</div>` : '';
   // Samma varningar som spelare 1 får: fel håll, och sista varvet en stund
   if (r.lap !== p2.lapSeen) { p2.lapSeen = r.lap; if (r.lap === g.race.laps && !r.finished) p2.finalUntil = performance.now() + 2000; }
-  const msg = r.wrongWay && !r.finished ? '<div class="p2msg warn">WRONG WAY!</div>' : performance.now() < (p2.finalUntil || 0) ? '<div class="p2msg">FINAL LAP!</div>' : '';
-  const txt = `<div class="p2pos">${r.position}<sup>${ordinal(r.position)}</sup></div><div class="p2lap">Lap ${Math.min(r.lap, g.race.laps)}/${g.race.laps}</div><div class="p2w">${w}</div>${turbo}${rew}${msg}<div class="p2spd">${Math.round(Math.abs(v.speed) * 3.6)} km/h</div><div class="p2name">Spelare 2</div>`;
+  const msg = r.wrongWay && !r.finished ? '<div class="p2msg warn">FEL HÅLL!</div>' : performance.now() < (p2.finalUntil || 0) ? '<div class="p2msg">SISTA VARVET!</div>' : '';
+  const txt = `<div class="p2pos">${r.position}<sup>${ordinal(r.position)}</sup></div><div class="p2lap">Varv ${Math.min(r.lap, g.race.laps)}/${g.race.laps}</div><div class="p2w">${w}</div>${turbo}${rew}${msg}<div class="p2spd">${Math.round(Math.abs(v.speed) * 3.6)} km/h</div><div class="p2name">Spelare 2</div>`;
   if (el._t !== txt) { el.innerHTML = txt; el._t = txt; }
 }
 
@@ -127,6 +127,15 @@ export function applyLighting(g, Lt) {
     parent?.add(g.sky);
   }
   g.scene.environment = g.skyEnv ? g.skyEnv.texture : g.roomEnv;
+  // Följelampa på spelarens bil på mörka banor, så att en mörk bil syns mot ett mörkt golv
+  if (Lt.carLamp) {
+    const c = Lt.carLamp;
+    g.carLamp ||= new THREE.PointLight(0xffffff, 0, 0, 2);
+    g.carLamp.color.set(c.color ?? 0xfff0d0);
+    g.carLamp.intensity = c.intensity ?? 1.5;
+    g.carLamp.distance = c.distance ?? 3;
+    g.scene.add(g.carLamp);
+  } else if (g.carLamp) g.scene.remove(g.carLamp);
   const range = sh.range ?? 7, size = sh.size ?? 2048;
   const sc = g.sun.shadow.camera;
   sc.left = sc.bottom = -range; sc.right = sc.top = range;

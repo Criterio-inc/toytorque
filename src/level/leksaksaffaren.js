@@ -77,6 +77,7 @@ export const leksaksaffaren = {
     sun: { color: 0xffd9a8, intensity: 0.75, offset: [5, 30, 7] },
     hemi: { sky: 0x4a5aa8, ground: 0x4a2a14, intensity: 0.4 },
     exposure: 0.92,
+    carLamp: { color: 0xffe6c0, intensity: 1.0, distance: 4 }, // spelarens bil syns i mörkret
     envIntensity: 0.32,
   },
   look: { ao: 0.9 },

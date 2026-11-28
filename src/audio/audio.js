@@ -257,6 +257,11 @@ class AudioSystem {
       S('fire', { ...o, id: 'turbo' });
     });
     on('rewind', (d) => S(d.phase === 'start' ? 'respawn' : 'armed'));
+    // Ögonblick som var tysta: egen träff, fel håll, upplåsning, podium
+    on('hit', (d) => { if (d.car?.racer?.isPlayer) S('ouch'); });
+    on('wrongWay', () => S('wrongWay'));
+    on('unlock', () => { S('finish', { first: true }); this.fanfareDuck = 2.2; });
+    on('podium', (d) => { S('finish', { first: !!d.won }); this.fanfareDuck = 2.2; });
     on('ui', (d) => S('ui', { name: d.name }));
   }
 

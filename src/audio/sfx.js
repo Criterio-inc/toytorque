@@ -254,6 +254,24 @@ export class Sfx {
     P.tone(v, t, { f: 300, f1: 1200, dur: 0.45, a: 0.2, vol: 0.2 });
   }
 
+  // Egen träff: ett kort "aj" som faller, skilt från smällen som alla hör
+  ouch(t, { vol = 1 }) {
+    const P = this.pool, v = P.voice(0.4 * vol);
+    if (!v) return;
+    P.tone(v, t, { type: 'sawtooth', f: 520, f1: 180, dur: 0.28, a: 0.005, vol: 0.5 });
+    P.tone(v, t + 0.02, { type: 'square', f: 260, f1: 90, dur: 0.26, vol: 0.3 });
+  }
+
+  // Fel håll: två låga tutor
+  wrongWay(t, { vol = 1 }) {
+    const P = this.pool, v = P.voice(0.35 * vol);
+    if (!v) return;
+    for (const d of [0, 0.22]) {
+      P.tone(v, t + d, { type: 'square', f: 220, dur: 0.16, hold: 0.1, vol: 0.45 });
+      P.tone(v, t + d, { type: 'sawtooth', f: 165, dur: 0.16, hold: 0.1, vol: 0.3 });
+    }
+  }
+
   // --- Meny -------------------------------------------------------------------
 
   ui(t, { vol = 1, name = 'move' }) {

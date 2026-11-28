@@ -56,6 +56,7 @@ export const museet = {
     hemi: { sky: 0x6f6a96, ground: 0x241c26, intensity: 0.26 },
     shadow: { range: 18, size: 2048 },
     exposure: 1.1,
+    carLamp: { color: 0xfff0d0, intensity: 1.6, distance: 4 }, // spelarens bil syns i mörkret
     envIntensity: 0.1,
   },
   floor: { size: MUSEUM.size },
