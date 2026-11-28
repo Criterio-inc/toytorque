@@ -12,9 +12,9 @@ ToyTorque är ett racingspel med radiostyrda leksaksbilar som tävlar i köket, 
 
 ## Det här finns i spelet
 
-Spelet har 21 bilar i fem klasser och nio banor med hopp, broar och genvägar. Du kan köra enkla lopp, mästerskap i fyra cuper, tidskörning mot din egen spökbil och stuntarenan med 20 stjärnor att jaga. Två spelare kan köra på delad skärm, och med banbyggaren gör du egna banor.
+Spelet har 21 bilar i fem klasser och tio banor med hopp, broar och genvägar. Du kan köra enkla lopp, mästerskap i fyra cuper, tidskörning mot din egen spökbil och stuntarenan med 20 stjärnor att jaga. Två spelare kan köra på delad skärm, och med banbyggaren gör du egna banor.
 
-Det finns elva vapen, bland annat fyrverkerier, elchock, olja och bomb. Allt är byggt i kod: bilarna, banorna, musiken och ljudeffekterna. Spelet använder inga färdiga modeller, bilder eller ljudfiler.
+Det finns tio vapen, bland annat fyrverkerier, elchock, olja och bomb. Allt är byggt i kod: bilarna, banorna, musiken och ljudeffekterna. Spelet använder inga färdiga modeller, bilder eller ljudfiler.
 
 ## Styrning
 

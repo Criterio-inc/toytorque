@@ -30,6 +30,7 @@ const DOCK_Y = 0.85;
 
 export const supermarket = {
   id: 'supermarket',
+  music: 'lagret', // ingen egen låt än: lånar en som passar i stället för menylåten
   name: 'Supermarketen',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,

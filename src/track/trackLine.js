@@ -111,6 +111,13 @@ export function computeRacingLine(T, spec) {
   const P = (i) => { const j = (i + N) % N; return [pts[j].x + normals[j].x * off[j], pts[j].z + normals[j].z * off[j]]; };
   const speed = new Float32Array(N);
   const vCap = 30;
+  // Fartgräns på en sträcka (aiLimit i nivådatan), som andel av varvet
+  const limitAt = (i) => {
+    const f = T.dist[i] / T.length;
+    let m = vCap;
+    for (const { range: [a, b], max } of spec.aiLimit || []) if (a <= b ? f >= a && f <= b : f >= a || f <= b) m = Math.min(m, max);
+    return m;
+  };
   for (let i = 0; i < N; i++) {
     const [ax, az] = P(i - 4), [bx, bz] = P(i), [cx, cz] = P(i + 4);
     const A = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2;
@@ -132,6 +139,7 @@ export function computeRacingLine(T, spec) {
     }
     speed[i] = Math.min(vCap, Math.sqrt(v2));
     if (isGap[i]) speed[i] = vCap; // gasa över hopp
+    speed[i] = Math.min(speed[i], limitAt(i));
   }
   // Acceleration framåt och inbromsning bakåt (två varv för slutningen)
   const acc = 5, brake = 9;

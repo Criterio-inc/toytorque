@@ -21,7 +21,7 @@ Detta är den viktigaste regeln i repot. Spelet får ta intryck av andra spel me
 
 ```bash
 npm run dev     # Vite, http://localhost:5173 (launch.json-namn "toytorque", port 5190)
-npm test        # scripts/sim-test.mjs: körtester utan grafik i Node, ungefär 250 st
+npm test        # scripts/sim-test.mjs: körtester utan grafik i Node, cirka 450 st (alla bilar på alla banor, sju minuter)
 npm test rasket # bara tester för en bil eller bana
 npm run build   # dist/ med base './' (fungerar i undermapp och i Tauri)
 npm run app     # Tauri-bygge, universal Mac-app

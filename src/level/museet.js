@@ -44,6 +44,7 @@ export const TOMB = { A: [E, 5], V1: [E, -1], V2: [20.5, -26], V3: [11, -31.2], 
 
 export const museet = {
   id: 'museet',
+  music: 'spokstaden', // ingen egen låt än: lånar en som passar i stället för menylåten
   name: 'Museet',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,

@@ -23,6 +23,8 @@ export { MU_REF, MAX_BANK_DEG, bankGain } from './trackLine.js';
 //   freeRoam    true               öppen bana: inga kantvallar, bilarna får lämna vägen
 //   closed      [[a0, a1], ...]    sträckor på en öppen bana som ändå har kantvallar (doserade kurvor)
 //   checkpointHalf  meter          halva bredden på kontrollpunkterna (öppna banor har breda)
+//   aiLimit     [{from, to, max}]  högsta fart (m/s) för datorförarna på sträckan, till exempel
+//                                  före ett krön där de snabbaste bilarna annars lyfter ut över kanten
 //   embank      [{from, to, slope?}]  upphöjda sträckor med sluttande vallar i stället för
 //                                  lodräta sidor (sandbankar på öppna banor), slope = meter ut per meter höjd
 //   sideExits   [{zone, from, aim | line: [[x, z], ...], side, speed, auto?}]  avfart mot något vid sidan av vägen (en lucka, ett rör):
@@ -74,7 +76,11 @@ export function buildTrackData(spec) {
   };
   const keyOf = (e) => (Array.isArray(e) ? [fracAt(e[0]), e[1], !!e[2]] : [fracAt(e.at), e.y, !!e.linear]);
   const rangeOf = (g) => (Array.isArray(g) && typeof g[0] === 'number' ? g : [fracAt(g.from), fracAt(g.to)]);
-  spec = { ...spec, gaps: (spec.gaps || []).map(rangeOf), openings: (spec.openings || []).map(rangeOf), closed: (spec.closed || []).map(rangeOf), bridges: (spec.bridges || []).map(rangeOf) };
+  spec = {
+    ...spec,
+    gaps: (spec.gaps || []).map(rangeOf), openings: (spec.openings || []).map(rangeOf), closed: (spec.closed || []).map(rangeOf), bridges: (spec.bridges || []).map(rangeOf),
+    aiLimit: (spec.aiLimit || []).map((l) => ({ range: rangeOf(l), max: l.max })),
+  };
 
   // Höjdprofil
   const elev = spec.elevation && spec.elevation.length ? spec.elevation.map(keyOf).sort((a, b) => a[0] - b[0]) : [[0, 0]];
