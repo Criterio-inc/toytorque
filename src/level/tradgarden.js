@@ -73,6 +73,7 @@ export const tradgarden = {
   trackTheme: { road: '#b6a584', roadRough: 0.92, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, embank: 0x6f8c48 },
   skyGradient: [0x2f7fd8, 0xa9d6f6, 0xe6f2e2],
   skyDome: { top: 0x1560cc, horizon: 0x8cc6f4, cloud: 0xffffff, cloudShade: 0x93a9c8, coverage: 0.5 },
+  look: { ao: 0 }, // hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
   lighting: {
     sun: { color: 0xffecc8, intensity: 3.3, offset: [16, 20, 10] },
     hemi: { sky: 0xaecfff, ground: 0x4f6c32, intensity: 0.5 },

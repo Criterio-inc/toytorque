@@ -49,20 +49,21 @@ const level = [...LEVELS, ...DEV_LEVELS].find((l) => l.id === params.get('level'
 const opponents = params.has('ai') ? Math.max(0, Math.min(7, +params.get('ai') || 0)) : 7;
 
 try {
-  game = new Game(RAPIER, { container: document.getElementById('app'), levels: LEVELS, extraLevels: [stuntarena, ...DEV_LEVELS], level, carId, opponents, difficulty: params.get('diff') || 'normal', evening: params.has('kvall') }); // ?kvall=1: kvällsvarianten direkt
+  // Bara ett direkt lopp (?level=) byggs här; annars bygger menyn sin demobana
+  const direct = params.has('level') && params.get('level') !== 'stuntarena';
+  game = new Game(RAPIER, { container: document.getElementById('app'), levels: LEVELS, extraLevels: [stuntarena, ...DEV_LEVELS], level, carId, opponents, difficulty: params.get('diff') || 'normal', evening: params.has('kvall'), build: direct }); // ?kvall=1: kvällsvarianten direkt
   attachAudio(game); // procedurellt ljud, startar vid första tangent/klick
 } catch (err) {
   startFailed(err);
   throw err;
 }
-loading.remove();
-game.run();
-
 const menu = new Menu(game);
 game.menu = menu;
 if (params.get('level') === 'stuntarena') { menu.flow = 'stunt'; game.setup({ mode: 'stunt', level: 'stuntarena', carId }); }
 else if (params.has('level')) menu.flow = null; // direkt in i ett lopp
 else menu.home();
+// "laddar" står kvar tills den första bilden är ritad
+game.run(() => loading.remove());
 
 // Felsökningskrokar, bara i utvecklingsläge
 if (import.meta.env.DEV) {

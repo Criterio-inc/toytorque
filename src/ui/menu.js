@@ -55,6 +55,8 @@ const LOGO_SVG = `<svg class="brand" viewBox="0 0 1200 330" overflow="visible" x
   </g>
 </svg>`;
 const DIFF = [['easy', 'Lätt'], ['normal', 'Normal'], ['hard', 'Svår']];
+// Grafik: Auto sänker sig själv när datorn inte hinner (core/game.js)
+const GFX = [['auto', 'Auto'], ['high', 'Tuff'], ['low', 'Enkel']];
 // Tangent → menykommando (samma namn som handkontrollen ger i input/padNav.js)
 const KEY_NAV = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -68,10 +70,10 @@ export class Menu {
   constructor(game) {
     this.game = game;
     this.levels = game.levels;
-    this.settings = { difficulty: 'normal', laps: 3, opponents: 7, weapons: true, gfx: 'high', assist: 'normal', ...loadSettings() };
+    this.settings = { difficulty: 'normal', laps: 3, opponents: 7, weapons: true, gfx: 'auto', assist: 'normal', ...loadSettings() };
     game.setAssist(assistOf(this.settings.assist));
     if (this.settings.evening) game.evening = true; // ?kvall=1 i adressen gäller annars
-    game.setGraphics(this.settings.gfx === 'low');
+    game.setGraphics(this.settings.gfx);
     game.shakeOn = this.settings.shake !== false;
     this.sel = { carId: game.carId, cls: CARS[game.carId].cls, level: game.levelDef.id, cup: CUPS[0] };
     this.stack = [];
@@ -459,7 +461,7 @@ export class Menu {
       { get label() { return `Varv: ${s.laps}`; }, left: () => { s.laps = Math.max(1, s.laps - 1); }, right: () => { s.laps = Math.min(9, s.laps + 1); } },
       { get label() { return `Motståndare: ${s.opponents}`; }, left: () => { s.opponents = Math.max(0, s.opponents - 1); }, right: () => { s.opponents = Math.min(7, s.opponents + 1); } },
       { get label() { return `Vapen: ${s.weapons ? 'På' : 'Av'}`; }, left: () => { s.weapons = !s.weapons; }, right: () => { s.weapons = !s.weapons; } },
-      { get label() { return `Grafik: ${s.gfx === 'low' ? 'Enkel' : 'Tuff'}`; }, left: () => { s.gfx = s.gfx === 'low' ? 'high' : 'low'; this.game.setGraphics(s.gfx === 'low'); }, right: () => { s.gfx = s.gfx === 'low' ? 'high' : 'low'; this.game.setGraphics(s.gfx === 'low'); } },
+      { get label() { return `Grafik: ${GFX.find((g) => g[0] === s.gfx)?.[1] ?? 'Auto'}`; }, left: () => { s.gfx = cyc(GFX.map((g) => g[0]), s.gfx, -1); this.game.setGraphics(s.gfx); }, right: () => { s.gfx = cyc(GFX.map((g) => g[0]), s.gfx, 1); this.game.setGraphics(s.gfx); } },
       { get label() { return `Skakning: ${s.shake !== false ? 'På' : 'Av'}`; }, left: () => { s.shake = s.shake === false; this.game.shakeOn = s.shake; }, right: () => { s.shake = s.shake === false; this.game.shakeOn = s.shake; } },
     ];
     if (vol()) {
@@ -844,7 +846,7 @@ function loadSettings() {
   const pick = (k, ok) => { if (ok.includes(raw[k])) out[k] = raw[k]; };
   pick('difficulty', DIFF.map((d) => d[0]));
   pick('assist', ASSIST.map((a) => a[0]));
-  pick('gfx', ['high', 'low']);
+  pick('gfx', ['auto', 'high', 'low']);
   pick('weapons', [true, false]);
   pick('shake', [true, false]);
   pick('evening', [true, false]);

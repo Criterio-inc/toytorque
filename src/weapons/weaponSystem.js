@@ -43,6 +43,29 @@ export class WeaponSystem {
     if (enabled) this._placePickups();
   }
 
+  // Uppvärmning: första skottet med varje vapen kompilerade annars sina shaders och
+  // byggde grafikkortets ritprogram mitt i loppet (60–140 ms stillbild). En av varje
+  // projektil (alla tre oljefläcksformerna) och effektpoolerna läggs osynliga långt
+  // under banan. show() gör dem synliga medan compileAsync läser av scenen och under
+  // den extra ritning som game.js gör när förkompileringen är klar; hide() gömmer dem
+  // igen. De blir kvar i gruppen: deras material delas mellan banor, och tas de bort
+  // kasseras materialen med den gamla banan medan nästa banas förkompilering pollar dem.
+  warmUp() {
+    if (!this.group) return null;
+    const tmp = [];
+    const keep = (o) => { if (!o) return; o.position.set(0, -50, 0); o.visible = false; o.traverse((c) => { c.frustumCulled = false; }); this.group.add(o); tmp.push(o); };
+    for (const type of ['shockwave', 'firework', 'balloon', 'bearing', 'clone']) {
+      try { keep(makeEntityMesh({ type })); } catch { /* en projektil som inte går att bygga utan skott hoppas över */ }
+    }
+    for (let i = 0; i < 3; i++) keep(new THREE.Mesh(oilGeometry(i), oilMaterial()));
+    keep(makeBombMark(this.group));
+    const pools = this.fx ? [this.fx.glow, this.fx.smoke, this.fx.streaks, this.fx.decals, this.fx.rings].map((p) => p.mesh) : [];
+    return {
+      show() { for (const o of tmp) o.visible = true; for (const m of pools) { m.visible = true; m.geometry.instanceCount = 1; } },
+      hide() { for (const o of tmp) o.visible = false; for (const m of pools) { m.visible = false; m.geometry.instanceCount = 0; } },
+    };
+  }
+
   // --- Pickuper ---------------------------------------------------------------
   _placePickups() {
     const T = this.track;

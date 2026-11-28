@@ -35,6 +35,8 @@ export function attachDebug(game) {
     },
     place(x, z, heading = 0) { car().place({ x, y: surfaceY(x, z) + 0.2, z, heading }); game.chase.snap = true; },
     gridPose: () => game.track.gridSlot(0),
+    // Grafiknivån just nu (auto-läget växlar själv)
+    gfx: () => ({ mode: game.gfxMode, tier: game.gfxTier, pixelRatio: game.renderer.getPixelRatio(), ao: game.post.ao.enabled, bloom: game.post.bloom.enabled }),
     // Vapen direkt i handen och avfyra (bomben tänds på bilen)
     fire(id, car = game.p1 || game.cars[game.cars.length - 1]) {
       const r = car.racer;

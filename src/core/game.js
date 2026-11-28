@@ -64,7 +64,8 @@ import { Minimap, loadMapOn, carColor } from '../ui/minimap.js';
 const BASE_FOV = 60;
 
 export class Game {
-  constructor(RAPIER, { container, levels, extraLevels = [], level, carId = 'rasket', opponents = 7, difficulty = 'normal', evening: dusk = false }) {
+  // build: false bygger ingen bana i konstruktorn (menyn bygger sin demobana själv, annars byggdes två banor vid starten)
+  constructor(RAPIER, { container, levels, extraLevels = [], level, carId = 'rasket', opponents = 7, difficulty = 'normal', evening: dusk = false, build = true }) {
     this.RAPIER = RAPIER;
     this.opponents = opponents; this.difficulty = difficulty;
     this.assist = 0.4; // spelarnas körhjälp 0..1 (sätts från inställningarna)
@@ -110,6 +111,7 @@ export class Game {
     sc.left = sc.bottom = -7; sc.right = sc.top = 7; sc.near = 1; sc.far = 60;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
+    sc.layers.enable(1); // lager 1: skuggkopior som bara skuggkameran ser (lövverkets enklare kroppar)
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this.sunOffset = new THREE.Vector3(14, 26, 9);
@@ -131,8 +133,12 @@ export class Game {
     this.acc = 0;
     this.frames = 0;
     this.paused = false;
+    this.carId = carId;
+    this.gfxMode = 'auto';
+    this.gfxTier = 0;
+    this._gfx = { times: [], t: 0, good: 0, capHits: 0 };
 
-    this._buildWorld(carId);
+    if (build) this._buildWorld(carId);
 
     window.addEventListener('resize', () => this.resize());
   }
@@ -155,14 +161,56 @@ export class Game {
   // Grafik: Tuff (efterbehandling, skarp bild på Retina) eller Enkel (ingen
   // efterbehandling och en bildpunkt per skärmpunkt: ungefär fyra gånger färre
   // pixlar att rita på en Retina-skärm)
-  setGraphics(low) {
-    this.post.enabled = !low;
-    const pr = Math.min(window.devicePixelRatio || 1, low ? 1 : 1.5);
+  // Grafik: 'auto' (standard: full kvalitet, men sänker sig stegvis när bildrutorna blir
+  // långa och går upp igen när det lugnat sig), 'high' (alltid full) eller 'low' (alltid
+  // enkel). Enkel behåller färggradering och vinjett, som är billiga, och tar bara bort
+  // hörnskuggor, glöd och Retina-upplösning.
+  setGraphics(mode) {
+    if (typeof mode === 'boolean') mode = mode ? 'low' : 'high';
+    this.gfxMode = mode;
+    this._applyTier(mode === 'low' ? 2 : 0);
+  }
+
+  // Nivå 0: allt. 1: utan hörnskuggor. 2: dessutom pixelkvot 1.
+  _applyTier(tier) {
+    this.gfxTier = tier;
+    this._gfx = { times: [], t: 0, good: 0, capHits: 0 };
+    this.post.enabled = true;
+    this.post.setQuality({ ao: tier < 1, bloom: this.gfxMode !== 'low' });
+    const pr = Math.min(window.devicePixelRatio || 1, tier >= 2 ? 1 : 1.5);
     if (this.renderer.getPixelRatio() !== pr) {
       this.renderer.setPixelRatio(pr);
       this.post.composer.setPixelRatio(pr);
       this.resize();
     }
+  }
+
+  // Tidsbudgeten i auto-läget. Var tredje sekund: tar var tjugonde bildruta mer än
+  // 25 ms sänks grafiken ett steg; efter tre lugna fönster i rad (under 18 ms) höjs
+  // den igen. Når fysiken sitt stegtak bildruta efter bildruta har spiralen börjat
+  // (långa bildrutor ger fler fysiksteg som ger längre bildrutor), och då sänks
+  // grafiken direkt. Utomhusbanor har hörnskuggorna av redan, så steg 1 hoppas över där.
+  _autoGfx(dt, capped) {
+    if (this.gfxMode !== 'auto' || this.paused || this.mode === 'demo' || this.mode === 'showroom' || this.replaying) return;
+    const G = this._gfx;
+    G.times.push(dt); G.t += dt;
+    G.capHits = capped ? G.capHits + 1 : 0;
+    if (G.capHits >= 30 && this.gfxTier < 2) return this._gfxStep(1);
+    if (G.t < 3) return;
+    const s = G.times.sort((a, b) => a - b), p95 = s[Math.floor(s.length * 0.95)] * 1000;
+    G.times = []; G.t = 0;
+    if (p95 > 25 && this.gfxTier < 2) this._gfxStep(1);
+    else if (p95 < 18 && this.gfxTier > 0) { if (++G.good >= 3) this._gfxStep(-1); } // 16,7 ms är en hel bildruta vid 60 Hz
+    else G.good = 0;
+  }
+
+  _gfxStep(d) {
+    let t = this.gfxTier + d;
+    if (t === 1 && !this.post.lookAo) t += d; // steg 1 ändrar inget där hörnskuggorna redan är av
+    t = Math.max(0, Math.min(2, t));
+    if (t === this.gfxTier) return;
+    this._applyTier(t);
+    if (d > 0) this.hud.message('Grafiken sänks för jämnare bild', { time: 1.5 });
   }
 
   // Körhjälp för spelarnas bilar (inställningen Av/Normal/Mycket)
@@ -298,7 +346,20 @@ export class Game {
     this.broken = new Set(); // kringdelar som kastat och stängts av i det här loppet
     // Shaders kompileras i förväg och parallellt, annars hackar de första
     // sekunderna av loppet medan varje nytt material kompileras
+    const warm = this.weapons.warmUp();
+    warm?.show();
+    // Förkompileringen ska ge samma shadervarianter som den riktiga ritningen. Bilden
+    // går via efterbehandlingens buffert (linjär färgrymd), inte rakt till skärmen, och
+    // utan bufferten aktiv kompilerades fel varianter: första bilden och första skottet
+    // fick kompilera om allt ändå.
+    this.renderer.setRenderTarget(this.post.composer.writeBuffer);
     this._compiling = this.renderer.compileAsync?.(this.scene, this.camera).catch(() => {}) ?? null;
+    this.renderer.setRenderTarget(null);
+    warm?.hide();
+    // Grafikkortet bygger sina ritprogram först vid första riktiga ritningen. Den ska ske
+    // i en extra ritning med projektilerna synliga (render()), så snart förkompileringen är klar.
+    this._warm = warm ? { warm, ready: !this._compiling } : null;
+    this._compiling?.then(() => { if (this._warm?.warm === warm) this._warm.ready = true; });
   }
 
   // Ett fel i en kringdel (vapnen, bonusen, spöket, reprisen, stuntläget) ska
@@ -440,7 +501,8 @@ export class Game {
 
   frame() {
     this.frames++;
-    let dt = Math.min(this.clock.getDelta(), 0.1);
+    const raw = this.clock.getDelta();
+    let dt = Math.min(raw, 0.1);
     // --- Repris: ingen fysik, bara uppspelning ---
     if (this.replaying) { this.input.actions(); this.render(dt); return; }
     // --- slut repris ---
@@ -454,11 +516,22 @@ export class Game {
       n++;
     }
     if (n === MAX_STEPS_PER_FRAME) this.acc = 0;
+    this._autoGfx(raw, n === MAX_STEPS_PER_FRAME);
     this.render(dt, this.acc / STEP);
   }
 
   render(dt, alpha = 1) {
     if (this.replaying) return this.replay.render(dt); // repris
+    if (this._warm?.ready) {
+      // Uppvärmningsritningen (se setup): en gång per bana, i bufferten, med projektilerna synliga
+      const { warm } = this._warm;
+      this._warm = null;
+      warm.show();
+      this.renderer.setRenderTarget(this.post.composer.writeBuffer);
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.setRenderTarget(null);
+      warm.hide();
+    }
     for (const car of this.cars) {
       car.model.update(alpha, dt);
       this.skids.update(car.vehicle);
@@ -472,7 +545,7 @@ export class Game {
     this.trackGroup?.userData.animate?.(this.clock.elapsedTime);
     this.sky?.userData.tick(this.clock.elapsedTime);
     this.post.setSpeed(Math.abs(this.player.speed) / this.player.def.topSpeed);
-    this.weapons.lowFx = !this.post.enabled; // Grafik: Enkel ger glesare vapeneffekter
+    this.weapons.lowFx = this.gfxTier >= 2; // enkel grafik ger glesare vapeneffekter
     this.weapons.render(dt);
     this.skids.flush();
     this.dust.update(dt);
@@ -534,8 +607,16 @@ export class Game {
     if (!this.p2) { this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix(); }
   }
 
-  run() {
-    const loop = () => { requestAnimationFrame(loop); this.frame(); };
-    loop();
+  // Första bilden ritas först när förkompileringen är klar (eller efter högst fyra
+  // sekunder): annars kompilerades alla shaders synkront i första bildrutan och sidan
+  // stod svart i ett par sekunder efter "laddar". onFirstFrame körs när bilden finns.
+  run(onFirstFrame) {
+    const ready = Promise.race([this._compiling ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
+    ready.then(() => {
+      this.clock.getDelta(); // tiden under förkompileringen ska inte bli ett jättesteg
+      const loop = () => { requestAnimationFrame(loop); this.frame(); };
+      loop();
+      onFirstFrame?.();
+    });
   }
 }

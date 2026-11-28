@@ -33,7 +33,7 @@ export const skejtparken = {
     shadow: { range: 24, size: 3072 },
   },
   skyDome: { top: 0x1058c8, horizon: 0x86c2f4, cloud: 0xfffaf0, cloudShade: 0x8fa6c6, coverage: 0.42 },
-  look: { ao: 0.8, contrast: 1.12, saturation: 1.16, warmth: 0.02, bloom: 0.28 },
+  look: { ao: 0, contrast: 1.12, saturation: 1.16, warmth: 0.02, bloom: 0.28 },
   floor: { size: 130 },
 
   trackTheme: { road: '#8f908c', roadRough: 0.86, side: 0xb99560, pillar: 0x8a6b45, barrierA: 0xd8d5cc, barrierB: 0xe2792a },

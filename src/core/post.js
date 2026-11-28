@@ -87,7 +87,20 @@ export class Post {
     this.composer.addPass(new OutputPass());
     this.composer.addPass(this.grade);
     this.enabled = true;
+    this.quality = { ao: true, bloom: true }; // grafiknivån (game.js) stänger av det dyra; banans look avgör resten
+    this.lookAo = 0;
     this.setSize(size.x, size.y);
+  }
+
+  // Vilka dyra steg som får köras: hörnskuggorna (ritar scenen en gång till) och glöden
+  setQuality({ ao = true, bloom = true } = {}) {
+    this.quality = { ao, bloom };
+    this._applyQuality();
+  }
+
+  _applyQuality() {
+    this.ao.enabled = this.quality.ao && this.lookAo > 0;
+    this.bloom.enabled = this.quality.bloom;
   }
 
   setCamera(camera) { this.renderPass.camera = camera; }
@@ -100,8 +113,9 @@ export class Post {
     this.grade.uniforms.vignette.value = vignette;
     this.grade.uniforms.contrast.value = contrast;
     this.grade.uniforms.sharpen.value = sharpen;
-    this.ao.enabled = ao > 0;
+    this.lookAo = ao;
     this.ao.blendIntensity = ao;
+    this._applyQuality();
     this.speedBlur = speedBlur;
     this.grade.uniforms.blur.value = 0;
   }

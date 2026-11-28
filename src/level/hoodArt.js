@@ -566,6 +566,7 @@ const MATERIALS = {
   glass: () => cached('m.glass', () => new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.05, metalness: 0.7, envMapIntensity: 1.6 })),
   rubber: () => cached('m.rubber', () => new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.92 })),
   glow: () => cached('m.glow', () => new THREE.MeshBasicMaterial({ vertexColors: true })),
+  leavesShadow: () => cached('m.leavesShadow', () => new THREE.MeshBasicMaterial({ colorWrite: false })),
   leaves: () => cached('m.leaves', () => new THREE.MeshStandardMaterial({ map: leafTexture(), normalMap: bumpFrom(leafTexture(), 3), vertexColors: true, roughness: 0.85 })),
   // Bladtofsar: urklippta med alfa, ritade från ett håll (två plan per tofs i geometrin)
   tufts: () => cached('m.tufts', () => new THREE.MeshStandardMaterial({ map: leafCardTexture(), alphaTest: 0.5, vertexColors: true, roughness: 0.85 })),
@@ -579,7 +580,9 @@ const MATERIALS = {
   pool: () => cached('m.pool', () => new THREE.MeshBasicMaterial({ map: poolTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...decal(-12) })),
   far: () => cached('m.far', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })),
 };
-const NO_SHADOW = new Set(['asphalt', 'pavers', 'plywood', 'paint', 'glow', 'far', 'dirt', 'pool']);
+// Lövverket kastar ingen skugga själv (300 000 trianglar på Kvarteret); en grövre kopia
+// på lager 1 (leavesShadow), som bara skuggkameran ser, gör det i stället.
+const NO_SHADOW = new Set(['asphalt', 'pavers', 'plywood', 'paint', 'glow', 'far', 'dirt', 'pool', 'leaves']);
 
 export class HoodBatch {
   constructor() { this.lists = new Map(); }
@@ -609,6 +612,7 @@ export class HoodBatch {
       const mesh = new THREE.Mesh(mergeGeometries(list), MATERIALS[key]());
       mesh.castShadow = !NO_SHADOW.has(key);
       mesh.receiveShadow = key !== 'glow';
+      if (key === 'leavesShadow') { mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(1); }
       mesh.name = key; // kvällsvarianten (level/evening.js) byter material efter namn
       scene.add(mesh);
     }
@@ -1108,7 +1112,9 @@ function addGableRoof(add, { w, d, y, pitch, over, roofC, siding, white, rotY = 
 }
 
 function addShrub(add, x, z, s, r) {
-  const g = crownGeos(2)[Math.floor(r() * 3)].clone().rotateY(r() * 6);
+  const pick = Math.floor(r() * 3), ry = r() * 6;
+  const g = crownGeos(2)[pick].clone().rotateY(ry);
+  add('leavesShadow', crownGeos(1)[pick].clone().rotateY(ry).scale(s * 1.15, s, s * 1.15).translate(x, s * 0.5, z), null);
   const p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv;
   const tint = [0.55 + r() * 0.15, 0.75 + r() * 0.15, 0.5];
   for (let i = 0; i < p.count; i++) {
@@ -1215,10 +1221,12 @@ export function addTree(B, world, RAPIER, { x, z, h = 7, s = 3, seed = 1, tint =
   }
   const hue = [0.62 + tint * 0.1 + r() * 0.08, 0.86 + r() * 0.1, 0.5 + r() * 0.08];
   blobs.forEach(([bx, by, bz, bs], bi) => {
-    const g = crownGeos(bi < big ? 3 : 2)[Math.floor(r() * 3)].clone();
+    const pick = Math.floor(r() * 3), ry = r() * 6;
+    const g = crownGeos(bi < big ? 3 : 2)[pick].clone();
     g.scale(bs, bs * 0.85, bs);
-    g.rotateY(r() * 6);
+    g.rotateY(ry);
     g.translate(x + bx, by, z + bz);
+    B.add('leavesShadow', crownGeos(1)[pick].clone().scale(bs, bs * 0.85, bs).rotateY(ry).translate(x + bx, by, z + bz), null);
     // Mörkare undertill och i vecken, ljusare i solen överst
     const p = g.attributes.position, c = g.attributes.color;
     for (let i = 0; i < p.count; i++) {
