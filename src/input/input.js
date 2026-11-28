@@ -3,6 +3,7 @@
 //   W/↑ gas, S/↓ broms/back, A/D ←/→ styr
 //   Mellanslag/E avfyra vapen, Q turbo ur stuntmätaren, B spola tillbaka, M minikarta, F tillbaka mitt på vägen, R senaste punkten, C kamera
 //   Enter starta om loppet, 1–3 byt bil, L byt bana, H visa/dölj hjälp
+//   Handkontroll: A vapen, B vänd, X turbo, Y tillbaka på vägen, LB kamera, RB spola, Start paus (via menyn)
 // ---------------------------------------------------------------------------
 
 const ACTIONS = {
@@ -63,14 +64,21 @@ export class Input {
     return pads[n] || null;
   }
 
+  // Knapparna läses per handkontroll: den första är spelare 1, den andra spelare 2
+  // (händelserna får då ett 2 på slutet, som tangentbordets). Startknappen läses
+  // av menyn (input/padNav.js), som pausar loppet den vägen.
   _pollPadButtons() {
-    const pad = this._pad();
-    if (!pad) return;
-    const map = { 0: 'fire', 2: 'boost', 5: 'rewind', 3: 'reposition', 1: 'flip', 4: 'camera', 9: 'restart' };
-    for (const [b, a] of Object.entries(map)) {
-      const down = !!pad.buttons[b]?.pressed;
-      if (down && !this._padPrev[b]) this.queue.push(a);
-      this._padPrev[b] = down;
+    const map = { 0: 'fire', 2: 'boost', 5: 'rewind', 3: 'reposition', 1: 'flip', 4: 'camera' };
+    for (let n = 0; n < 2; n++) {
+      const pad = this._pad(n);
+      if (!pad) continue;
+      const prev = (this._padPrev[n] ||= {});
+      for (const [b, a] of Object.entries(map)) {
+        if (n === 1 && a === 'camera') continue; // spelare 2 har ingen egen kameraväxling
+        const down = !!pad.buttons[b]?.pressed;
+        if (down && !prev[b]) this.queue.push(n ? a + '2' : a);
+        prev[b] = down;
+      }
     }
   }
 }

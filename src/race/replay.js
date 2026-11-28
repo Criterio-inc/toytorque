@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { formatTime } from '../ui/hud.js';
+import { clearSpot } from '../camera/chaseCamera.js';
 
 // ---------------------------------------------------------------------------
 // Repris. Under loppet spelas alla bilar in
@@ -208,6 +209,12 @@ export class Replay {
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); } // når varken menyn eller spelets tangenter
   }
 
+  // Handkontrollen: A, B eller Start avslutar, styrkorset spolar och byter fart
+  nav(name) {
+    const code = { select: 'Enter', back: 'Escape', start: 'Enter', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }[name];
+    if (code) this._key({ code, shiftKey: false, preventDefault() {}, stopImmediatePropagation() {} });
+  }
+
   _stop() { this.game.stopReplay(); }
 
   setFocus(k) { this.focus = k; this._newShot(); }
@@ -297,7 +304,7 @@ export class Replay {
     const ahead = Math.round((first ? 6 + Math.random() * 6 : 9 + Math.random() * 5) / T.spacing);
     this.shot.side = -this.shot.side;
     const pose = T.poseAt(near.index + ahead, this.shot.side * (T.roadHalf + 0.5 + Math.random() * 0.6));
-    this.shot.spot = new THREE.Vector3(pose.x, pose.y + 0.25 + Math.random() * 0.55, pose.z);
+    this.shot.spot = clearSpot(this.game.world, this.game.RAPIER, new THREE.Vector3(pose.x, pose.y + 0.25 + Math.random() * 0.55, pose.z), T.poseAt(pose.index));
     this.shot.spotIdx = pose.index;
   }
 

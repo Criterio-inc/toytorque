@@ -25,12 +25,23 @@ import { Dust } from '../vehicle/dust.js';
 const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, skejtparken: 0xc4c2ba, kryssaren: 0xd8cdbd };
 
 // Frigör grafikkortets minne för en hel bana (geometri, material, texturer)
-function disposeGroup(group) {
+// Kasserar en gammal banas grafik. Material, geometrier och texturer som
+// fortfarande används av något i scenen (art-filerna delar en del av dem
+// mellan banor) lämnas kvar, annars pollar three.js förkompilering ett kasserat
+// material och kastar i en timer.
+const TEX_KEYS = ['map', 'roughnessMap', 'emissiveMap', 'normalMap'];
+function disposeGroup(group, scene) {
+  const live = new Set();
+  scene?.traverse((o) => {
+    if (o.geometry) live.add(o.geometry);
+    for (const m of [].concat(o.material || [])) { live.add(m); for (const k of TEX_KEYS) if (m[k]) live.add(m[k]); }
+  });
   group.traverse((o) => {
-    o.geometry?.dispose();
+    if (o.geometry && !live.has(o.geometry)) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();
     for (const m of [].concat(o.material || [])) {
-      for (const k of ['map', 'roughnessMap', 'emissiveMap', 'normalMap']) m[k]?.dispose();
+      if (live.has(m)) continue;
+      for (const k of TEX_KEYS) if (m[k] && !live.has(m[k])) m[k].dispose();
       m.dispose();
     }
   });
@@ -111,7 +122,7 @@ export class Game {
     this.juice = new Juice(this); // gnistor, kameraskak, slow motion, konfetti
     // --- Stuntbonus: etikett för spelare 1 ---
     this.events.on('stunt', (d) => { if (d.car === this.p1) this.hud.stuntPop(d.label, d.gain); });
-    this.events.on('rewind', (d) => { if (d.car === this.p1) this.hud.rewind(d); });
+    this.events.on('rewind', (d) => { if (d.car === this.p1) this.hud.rewind(d); else if (d.car === this.p2) this.p2.rewindLeft = d.left; });
     this.input = new Input();
     this.hud = new Hud();
     this.minimap = new Minimap(document.getElementById('minimap'));
@@ -170,7 +181,7 @@ export class Game {
       // pollar dem i en timer, och ett redan kasserat material gav ett fel i
       // konsolen vid varje banbyte (och avbröt förkompileringen av nästa bana).
       const old = this.levelGroup;
-      (this._compiling ?? Promise.resolve()).then(() => disposeGroup(old));
+      (this._compiling ?? Promise.resolve()).then(() => disposeGroup(old, this.scene));
     }
     this.world = createWorld(this.RAPIER);
 
@@ -269,11 +280,12 @@ export class Game {
     if (!quiet) this.hud.showHelp(this.race.introLen + 5);
 
     this.camera.fov = BASE_FOV; // ny kamera utgår alltid från grund-FOV
-    this.chase = new ChaseCamera(this.camera, this.world, this.RAPIER);
+    const groundAt = this.track.ground?.heightAt ?? null;
+    this.chase = new ChaseCamera(this.camera, this.world, this.RAPIER, groundAt);
     // Spelare 2 får en egen kamera och en egen följekamera (nedre halvan)
     this.camera2 ||= new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 200);
     this.camera2.fov = BASE_FOV;
-    this.chase2 = this.p2 ? new ChaseCamera(this.camera2, this.world, this.RAPIER) : null;
+    this.chase2 = this.p2 ? new ChaseCamera(this.camera2, this.world, this.RAPIER, groundAt) : null;
     document.body.classList.toggle('split', !!this.p2);
     if (!this.p2) { this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix(); }
     this.hud.setSplit?.(!!this.p2);
@@ -380,7 +392,9 @@ export class Game {
     // Ramlat ut ur världen, eller datorförare som fastnat: tillbaka på banan
     for (const car of this.cars) {
       const p = car.vehicle.position;
-      const out = !Number.isFinite(p.x + p.y + p.z) || p.y < -2 || Math.abs(p.x) > this.level.half || Math.abs(p.z) > this.level.half;
+      // Gränsen räknas från marken på platsen: en bana med en sänka under -2 m ska inte teleportera bilar som kör rätt
+      const floor = this.track.ground ? this.track.ground.heightAt(p.x, p.z) : 0;
+      const out = !Number.isFinite(p.x + p.y + p.z) || p.y < floor - 2 || Math.abs(p.x) > this.level.half || Math.abs(p.z) > this.level.half;
       if (out || car.racer.fell || (car.ai && car.racer.stuckTime > 4)) this.reposition(car);
     }
   }

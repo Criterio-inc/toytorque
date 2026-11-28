@@ -191,7 +191,7 @@ export class GarageWall {
     this.el.innerHTML = `<div class="sign">★ ${this.opts.title || 'BILHYLLAN'} ★<small>${progressSummary().carsUnlocked} av ${CAR_ORDER.length} bilar upplåsta</small></div>
       <div class="trophies"><b>Slagna rivaler</b>${trophies}</div>
       <div class="wall">${rows.map((r) => `<div class="shelf">${r}</div>`).join('')}</div>
-      <div class="hint">För musen över en kartong · ${this.opts.onPick ? 'klicka eller tryck Enter för att köra med bilen' : 'klicka eller tryck Enter för att välja bilen'} · Esc tillbaka</div>`;
+      <div class="hint">${this.opts.note ? `${this.opts.note}<br>` : ''}För musen över en kartong · ${this.opts.onPick ? 'klicka eller tryck Enter för att köra med bilen' : 'klicka eller tryck Enter för att välja bilen'} · Esc tillbaka</div>`;
     this.boxes = [...this.el.querySelectorAll('.gbox')];
     this.boxes.forEach((b, i) => {
       b.addEventListener('mouseenter', () => this._focus(i, false));
@@ -216,6 +216,12 @@ export class GarageWall {
     this.boxes.forEach((b, k) => b.classList.toggle('mine', k === this.index));
     // Bilval inför ett lopp: stäng och gå vidare (utan att räknas som Esc)
     if (this.opts.onPick) { this.isOpen = false; this.el.classList.remove('on'); this.opts.onPick(); }
+  }
+
+  // Handkontrollen (input/padNav.js): samma som tangenterna
+  nav(name) {
+    const code = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter', start: 'Enter', back: 'Escape' }[name];
+    if (code) this.key(code);
   }
 
   // Tangenter medan väggen är öppen. Returnerar true om tangenten togs om hand.
