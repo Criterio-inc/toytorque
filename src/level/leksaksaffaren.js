@@ -66,6 +66,7 @@ const SHORTCUT = {
 
 export const leksaksaffaren = {
   id: 'leksaksaffaren',
+  music: 'spokstaden', // ingen egen låt än: lånar en som passar i stället för menylåten
   name: 'Leksaksaffären',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
@@ -114,7 +115,7 @@ export const leksaksaffaren = {
       { at: [J + 4, N], y: 0.14, linear: true },
       { at: [J + 9.5, N], y: 0 },
     ],
-    gaps: [{ from: [J, N], to: [J + 1.2, N] }, { from: [EAST, STAIRS.z0], to: [EAST, STAIRS.z0 + STAIRS.gap] }],
+    gaps: [{ from: [J, N], to: [J + 0.7, N] }, { from: [EAST, STAIRS.z0], to: [EAST, STAIRS.z0 + STAIRS.gap] }],
     // Hörnet upp mot östra rakan är doserat
     bank: [{ at: [EAST, N], deg: 12, fade: 7 }],
     // Öppen bana: hyllorna, gondolerna, klossmurarna, tågbanan och borgen

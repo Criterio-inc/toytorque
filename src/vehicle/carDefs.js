@@ -295,6 +295,7 @@ export const CARS = {
     accTime: 9.5,
     mass: 3.5,
     mu: 1.6,
+    aiPace: 0.92, // tung och hög: datorn tror annars att greppet räcker för kurvor den välter ut ur
     cornering: 10,
     rearGrip: 1.35,
     engineRate: 3.0,

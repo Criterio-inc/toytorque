@@ -88,7 +88,14 @@ class AudioSystem {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC({ latencyHint: 'interactive' });
-      this._build();
+      // Går uppbyggnaden fel (en ljudnod webbläsaren saknar) lämnas ingen
+      // halvfärdig ljudmotor kvar som kastar varje bildruta: nästa gest försöker igen.
+      try { this._build(); } catch (err) {
+        console.error('Ljudet kunde inte byggas:', err);
+        this.ctx.close?.().catch(() => {});
+        this.ctx = null;
+        return;
+      }
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }

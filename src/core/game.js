@@ -23,6 +23,18 @@ import { Dust } from '../vehicle/dust.js';
 
 // Dammfärg per bana (sand, grus, gatudamm; annars ljus däckrök)
 const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, skejtparken: 0xc4c2ba, kryssaren: 0xd8cdbd };
+
+// Frigör grafikkortets minne för en hel bana (geometri, material, texturer)
+function disposeGroup(group) {
+  group.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.isInstancedMesh) o.dispose();
+    for (const m of [].concat(o.material || [])) {
+      for (const k of ['map', 'roughnessMap', 'emissiveMap', 'normalMap']) m[k]?.dispose();
+      m.dispose();
+    }
+  });
+}
 import { Replay } from '../race/replay.js';
 import { StuntSession } from '../stunt/stunt.js';
 import { renderSplit, direct, makeSkyTexture, applyLighting } from './gameViews.js';
@@ -154,14 +166,11 @@ export class Game {
     if (this.world) this.world.free();
     if (this.levelGroup) {
       this.scene.remove(this.levelGroup);
-      this.levelGroup.traverse((o) => {
-        o.geometry?.dispose();
-        if (o.isInstancedMesh) o.dispose();
-        for (const m of [].concat(o.material || [])) {
-          for (const k of ['map', 'roughnessMap', 'emissiveMap', 'normalMap']) m[k]?.dispose();
-          m.dispose();
-        }
-      });
+      // Materialen kasseras först när förkompileringen av dem är klar. three.js
+      // pollar dem i en timer, och ett redan kasserat material gav ett fel i
+      // konsolen vid varje banbyte (och avbröt förkompileringen av nästa bana).
+      const old = this.levelGroup;
+      (this._compiling ?? Promise.resolve()).then(() => disposeGroup(old));
     }
     this.world = createWorld(this.RAPIER);
 
@@ -270,9 +279,23 @@ export class Game {
     this.hud.setSplit?.(!!this.p2);
     this.lastLap = 1;
     this.acc = 0;
+    this.broken = new Set(); // kringdelar som kastat och stängts av i det här loppet
     // Shaders kompileras i förväg och parallellt, annars hackar de första
     // sekunderna av loppet medan varje nytt material kompileras
-    this.renderer.compileAsync?.(this.scene, this.camera).catch(() => {});
+    this._compiling = this.renderer.compileAsync?.(this.scene, this.camera).catch(() => {}) ?? null;
+  }
+
+  // Ett fel i en kringdel (vapnen, bonusen, spöket, reprisen, stuntläget) ska
+  // inte frysa loppet: delen stängs av för resten av loppet, felet loggas och
+  // HUD:en säger till. Fysiken och bilarna skyddas inte, utan dem finns inget lopp.
+  _guard(key, fn) {
+    this.broken ??= new Set();
+    if (this.broken.has(key)) return;
+    try { fn(); } catch (err) {
+      this.broken.add(key);
+      console.error(`${key} kastade och stängs av för resten av loppet:`, err);
+      this.hud.message(`${key} stängdes av efter ett fel`, { warn: true, time: 3 });
+    }
   }
 
   _addCar(vehicle, ai, name, isPlayer) {
@@ -315,7 +338,7 @@ export class Game {
     const playerDone = this.race.state === 'finished';
     const c = controlsOverride || this.input.controls(this.p2 ? 'p1' : 'all');
     const c2 = this.p2 ? this.input.controls('p2') : null;
-    this.weapons.update(STEP);
+    this._guard('Vapnen', () => this.weapons.update(STEP));
     const lead = this.racer.progress;
     const rubber = !playerDone; // ingen ikapphämtning när spelaren gått i mål
     for (const car of this.cars) {
@@ -333,7 +356,7 @@ export class Game {
     // Hastighet före steget, för att känna igen krockar
     for (const car of this.cars) { const lv = car.vehicle.body.linvel(); (car.vPrev ||= new THREE.Vector3()).set(lv.x, lv.y, lv.z); }
     this.world.step();
-    this.rewind?.step(STEP);
+    this._guard('Spola tillbaka', () => this.rewind?.step(STEP));
     for (const car of this.cars) {
       const v = car.vehicle;
       v.snapshot();
@@ -348,11 +371,11 @@ export class Game {
       if (car.impactCool > 0) car.impactCool -= STEP;
     }
     this.race.update(STEP);
-    this.bonus?.step(STEP);
-    this.ghost?.step();
-    this.replay?.record(STEP); // repris
+    this._guard('Stuntbonusen', () => this.bonus?.step(STEP));
+    this._guard('Spökbilen', () => this.ghost?.step());
+    this._guard('Reprisen', () => this.replay?.record(STEP));
     // --- Stuntläge: loopstyrning och stjärnor (inget "fel håll" i en arena) ---
-    if (this.stunt) { this.stunt.step(STEP, this.player); this.racer.wrongWay = false; }
+    if (this.stunt) { this._guard('Stuntläget', () => this.stunt.step(STEP, this.player)); this.racer.wrongWay = false; }
 
     // Ramlat ut ur världen, eller datorförare som fastnat: tillbaka på banan
     for (const car of this.cars) {

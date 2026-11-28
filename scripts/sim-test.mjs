@@ -30,6 +30,9 @@ import { stuntarena, BUILD_STATS } from '../src/level/stuntarena.js';
 import { StuntSession } from '../src/stunt/stunt.js';
 import { EXAMPLES, fromPath } from '../src/editor/storage.js';
 import { toLevel, validate } from '../src/editor/convert.js';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 await RAPIER.init();
 
@@ -41,7 +44,11 @@ const reseed = (str) => { seed = 2166136261; for (const ch of str) seed = Math.i
 Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 reseed('revolt');
 
-const only = process.argv[2];
+// `npm test <bana>` kör alla bilar på den banan, `npm test <bil>` en bil på alla
+// banor, `npm test <avsnitt>` ett avsnitt. `--varv <bana>` är arbetsprocessen som
+// hela sviten startar för varvmatrisen, tre banor åt gången (se längst ner).
+const varvLevel = process.argv[2] === '--varv' ? process.argv[3] : null;
+const only = varvLevel ? '--varv' : process.argv[2];
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok, info }); };
 
@@ -136,6 +143,19 @@ if (onlyLevel) for (const id of CAR_ORDER) {
   check(`${CARS[id].name.padEnd(11)} ${onlyLevel.name.padEnd(6)} 3 varv`, r.ok, r.info);
 }
 
+// Arbetsprocess för varvmatrisen: alla bilar på en bana, svaret som JSON till
+// huvudprocessen. reseed per bil och bana gör att utfallet blir detsamma som
+// i en enda process.
+if (varvLevel) {
+  const level = ALL_LEVELS.find((l) => l.id === varvLevel);
+  const out = CAR_ORDER.map((id) => {
+    const r = lapRun(CARS[id], id, level);
+    return { name: `${CARS[id].name.padEnd(11)} ${level.name.padEnd(6)} 3 varv`, ok: r.ok, info: r.info };
+  });
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
+
 for (const id of CAR_ORDER) {
   if (only && only !== id) continue;
   const def = CARS[id];
@@ -213,8 +233,12 @@ for (const id of CAR_ORDER) {
     check(`${tag} självvändning`, car.upY > 0.95, `upp-y ${car.upY.toFixed(2)}`);
   }
 
-  // 8. Varvkörning med banföljare: grundbilarna på alla nivåer, övriga på två
-  const lapLevels = ['rasket', 'glidaren', 'raketen'].includes(id) ? [...ALL_LEVELS] : [lagret, spokstaden];
+  // 8. Varvkörning med banföljare. Hela sviten kör alla bilar på alla banor i
+  // varvmatrisen längst ner (parallella processer); här körs bara den bil som
+  // valts med `npm test <bil>`, plus banbyggarens exempel för två grundbilar.
+  // Fram till 2026-11-28 körde hela sviten bara tre bilar på alla banor, och
+  // tre regressioner från fysikändringen b41af6f slank igenom med grön svit.
+  const lapLevels = only ? [...ALL_LEVELS] : [];
   if (id === 'rasket' || id === 'raketen') lapLevels.push(...EDITOR_LEVELS); // banbyggarens exempel
   for (const level of lapLevels) {
     const r = lapRun(def, id, level);
@@ -1167,6 +1191,46 @@ if (!only) {
     && tt.beaten && tt.cars[0] === 'lerkakan' && counts[4] === CAR_ORDER.length && okBad,
     `bilar ${CAR_ORDER.length}, upplåsta efter start/cuper ${counts.join('→')}, snabbspår ${fast}, tidsutmaning ${tt.cars}, trasig sparfil ${okBad ? 'rättad' : 'FEL'}`);
   delete globalThis.localStorage;
+}
+
+// 13. Banregistret: en bana registreras på fem ställen (LEVELS, den här sviten,
+// menyns beskrivning, musiken, utmaningstiden). Fyra banor saknade länge musik
+// utan att något sa till; nu faller testet när ett ställe glöms.
+if (!only) {
+  const { TRACKS } = await import('../src/audio/music.js');
+  const { CHALLENGE } = await import('../src/race/progress.js');
+  const menuSrc = readFileSync(new URL('../src/ui/menu.js', import.meta.url), 'utf8');
+  const b0 = menuSrc.indexOf('const BLURB = {');
+  const blurb = menuSrc.slice(b0, menuSrc.indexOf('\n};', b0));
+  const missing = [];
+  for (const l of ALL_LEVELS) {
+    if (!TRACKS[l.music ?? l.id]) missing.push(`${l.id} musik`);
+    if (!(l.id in CHALLENGE)) missing.push(`${l.id} utmaningstid`);
+    if (!new RegExp(`\\n  ${l.id}:`).test(blurb)) missing.push(`${l.id} beskrivning`);
+  }
+  check('Banregister', missing.length === 0, missing.length ? `saknas: ${missing.join(', ')}` : `${ALL_LEVELS.length} banor med beskrivning, musik och utmaningstid`);
+}
+
+// 14. Varvmatrisen: alla 21 bilar tre varv på alla tio banor, 210 körningar.
+// Varje bana körs i en egen process (`--varv <bana>`), tre åt gången, så att
+// hela matrisen tar omkring sju minuter i stället för tjugofem.
+if (!only) {
+  const PARALLEL = 3;
+  const self = fileURLToPath(import.meta.url);
+  const runLevel = (level) => new Promise((resolve) => {
+    const p = spawn(process.execPath, [self, '--varv', level.id], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('close', (code) => {
+      try { if (code === 0) return resolve(JSON.parse(out)); } catch { /* faller igenom till felet nedan */ }
+      resolve([{ name: `Varvmatris ${level.name}`, ok: false, info: `arbetsprocessen slutade med kod ${code}` }]);
+    });
+  });
+  const queue = ALL_LEVELS.map((level, i) => ({ level, i }));
+  const perLevel = [];
+  const worker = async () => { while (queue.length) { const { level, i } = queue.shift(); perLevel[i] = await runLevel(level); } };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  for (const rows of perLevel) for (const r of rows) check(r.name, r.ok, r.info);
 }
 
 // Resultat

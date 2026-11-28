@@ -22,7 +22,23 @@ import { attachAudio } from './audio/audio.js';
 // ?level=stuntarena startar stuntläget direkt.
 // ---------------------------------------------------------------------------
 
-await RAPIER.init();
+// Går starten fel (ingen WebGL, fysikmotorn laddar inte) stod "laddar" kvar för
+// evigt utan förklaring. Nu byts texten mot ett besked, och felet loggas.
+const loading = document.getElementById('loading');
+const startFailed = (err) => {
+  console.error('ToyTorque kunde inte starta:', err);
+  loading.textContent = 'Spelet behöver WebGL. Prova Chrome, Safari eller Firefox med grafikacceleration på.';
+  loading.style.textAlign = 'center';
+  loading.style.padding = '0 8vw';
+};
+
+let game;
+try {
+  await RAPIER.init();
+} catch (err) {
+  startFailed(err);
+  throw err;
+}
 
 const LEVELS = [lagret, kitchen, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 const params = new URLSearchParams(location.search);
@@ -32,9 +48,14 @@ const DEV_LEVELS = import.meta.env.DEV ? [provbana] : [];
 const level = [...LEVELS, ...DEV_LEVELS].find((l) => l.id === params.get('level')) || LEVELS[0];
 const opponents = params.has('ai') ? Math.max(0, Math.min(7, +params.get('ai') || 0)) : 7;
 
-const game = new Game(RAPIER, { container: document.getElementById('app'), levels: LEVELS, extraLevels: [stuntarena, ...DEV_LEVELS], level, carId, opponents, difficulty: params.get('diff') || 'normal', evening: params.has('kvall') }); // ?kvall=1: kvällsvarianten direkt
-attachAudio(game); // procedurellt ljud, startar vid första tangent/klick
-document.getElementById('loading').remove();
+try {
+  game = new Game(RAPIER, { container: document.getElementById('app'), levels: LEVELS, extraLevels: [stuntarena, ...DEV_LEVELS], level, carId, opponents, difficulty: params.get('diff') || 'normal', evening: params.has('kvall') }); // ?kvall=1: kvällsvarianten direkt
+  attachAudio(game); // procedurellt ljud, startar vid första tangent/klick
+} catch (err) {
+  startFailed(err);
+  throw err;
+}
+loading.remove();
 game.run();
 
 const menu = new Menu(game);

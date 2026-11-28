@@ -35,7 +35,15 @@ export class Events {
   }
   emit(name, data = {}) {
     const set = this.map.get(name);
-    if (set) for (const fn of set) fn(data);
+    if (!set) return;
+    // En lyssnare som kastar (ljudet, HUD:en) får inte stoppa loppet för de
+    // andra: felet loggas och lyssnaren kopplas bort.
+    for (const fn of set) {
+      try { fn(data); } catch (err) {
+        console.error(`Lyssnare på "${name}" kastade och kopplas bort:`, err);
+        set.delete(fn);
+      }
+    }
   }
 }
 

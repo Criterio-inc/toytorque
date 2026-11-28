@@ -51,6 +51,9 @@ export const skejtparken = {
     freeRoam: true,
     // Skålen: den doserade kurvan i nordväst har kvar sin sarg. Utan den blir doseringen en utkastramp.
     closed: [{ from: [-20, N], to: [W, 16] }],
+    // Skålens utfart ligger på ett krön ner mot västra rakan: de snabbaste bilarna lyfte ut
+    // över rampens kant där. Datorförarna håller igen från skålen till nedanför krönet.
+    aiLimit: [{ from: [-20, N], to: [W, 10], max: 10 }],
     checkpointHalf: 13,
     start: { x: -10, z: S },
     // Medurs sett uppifrån: startrakan österut med bordshoppet, en S-kurva i öster,
