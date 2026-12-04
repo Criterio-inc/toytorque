@@ -28,11 +28,40 @@ const _up = new THREE.Vector3();
 
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
+// Kamerans närplan är 3 cm och asfalten ritas 1,2 cm över fysikens vägyta, så
+// kameran måste hålla mer än så till varje yta för att inte visa vägen underifrån.
+const CLEAR = 0.06;
+const _down = { x: 0, y: -1, z: 0 };
+
+// Lyft en kamerapunkt så att den ligger minst `clear` över ytan rakt under den
+function liftOffGround(world, RAPIER, pos, clear = CLEAR) {
+  const hit = world.castRay(new RAPIER.Ray(pos, _down), clear + 0.3, true, undefined, CAMERA_RAY_GROUPS);
+  if (hit && hit.timeOfImpact < clear) pos.y += clear - hit.timeOfImpact;
+}
+
+// Fast kamera vid banan (demon och reprisen): punkten får inte stå inne i ett
+// hus, en tunnelvägg eller en kulle. Sikten från vägen (`from`) till punkten
+// kontrolleras och punkten flyttas fram till strax före första hindret.
+export function clearSpot(world, RAPIER, spot, from) {
+  _look.set(from.x, from.y + 0.08, from.z);
+  _dir.subVectors(spot, _look);
+  const len = _dir.length();
+  if (len > 1e-3) {
+    _dir.divideScalar(len);
+    const hit = world.castRay(new RAPIER.Ray(_look, _dir), len, true, undefined, CAMERA_RAY_GROUPS);
+    if (hit) spot.copy(_look).addScaledVector(_dir, Math.max(0.4, hit.timeOfImpact - 0.15));
+  }
+  liftOffGround(world, RAPIER, spot, 0.15);
+  return spot;
+}
+
 export class ChaseCamera {
-  constructor(camera, world, RAPIER) {
+  // groundAt(x, z): markhöjden på banor med terräng, så att kamerans golv följer marken
+  constructor(camera, world, RAPIER, groundAt = null) {
     this.camera = camera;
     this.world = world;
     this.RAPIER = RAPIER;
+    this.groundAt = groundAt;
     this.mode = 0;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -129,6 +158,7 @@ export class ChaseCamera {
     this.lookAt.lerpVectors(look, endLook, k);
     this.vel.set(0, 0, 0);
     this.snap = false;
+    this._keepSight(this.lookAt); // svepet går annars genom hus, montrar och tak
     this._apply(dt, 0);
   }
 
@@ -141,6 +171,7 @@ export class ChaseCamera {
     this._avoidWalls();
     if (this.snap) { this.pos.copy(_desired); this.lookAt.copy(_look); this.vel.set(0, 0, 0); this.snap = false; }
     this._spring(dt, 20, 9);
+    this._keepSight(carPos);
     this._apply(dt, speed * 0.3);
   }
 
@@ -170,18 +201,27 @@ export class ChaseCamera {
 
   // Fri sikt till bilen: fjädern kan släpa kameran bakom ett krön eller in i
   // en vägg som målpunkten själv inte står i. Då flyttas kameran fram längs
-  // siktlinjen till strax framför hindret.
-  _keepSight(carPos) {
-    _look.copy(carPos); _look.y += 0.08;
+  // siktlinjen till framför hindret. Marginalen mäts vinkelrätt mot ytan, inte
+  // längs siktlinjen: på en brant nedfart löper siktlinjen nästan parallellt
+  // med vägen, och 8 cm längs linjen blev då bara någon centimeter i höjd, så
+  // kameran stod mellan fysikens väg och den ritade asfalten och visade vägen
+  // underifrån. Sist hålls kameran fri från ytan rakt under sig.
+  _keepSight(target) {
+    _look.copy(target); _look.y += 0.08;
     _dir.subVectors(this.pos, _look);
     const len = _dir.length();
-    if (len < 0.2) return;
-    _dir.divideScalar(len);
-    const hit = this.world.castRay(new this.RAPIER.Ray(_look, _dir), len, true, undefined, CAMERA_RAY_GROUPS);
-    if (!hit) return;
-    this.pos.copy(_look).addScaledVector(_dir, Math.max(0.15, hit.timeOfImpact - 0.08));
-    const out = this.vel.dot(_dir);
-    if (out > 0) this.vel.addScaledVector(_dir, -out); // inte tillbaka in i hindret
+    if (len >= 0.2) {
+      _dir.divideScalar(len);
+      const hit = this.world.castRayAndGetNormal(new this.RAPIER.Ray(_look, _dir), len, true, undefined, CAMERA_RAY_GROUPS);
+      if (hit) {
+        const cos = Math.max(0.15, Math.abs(_dir.x * hit.normal.x + _dir.y * hit.normal.y + _dir.z * hit.normal.z));
+        this.pos.copy(_look).addScaledVector(_dir, Math.max(0.15, hit.timeOfImpact - CLEAR / cos));
+        const out = this.vel.dot(_dir);
+        if (out > 0) this.vel.addScaledVector(_dir, -out); // inte tillbaka in i hindret
+      }
+    }
+    // Över ett krön får kameran sitta lite högre än golvet, annars fyller vägytan halva bilden
+    liftOffGround(this.world, this.RAPIER, this.pos, 0.15);
   }
 
   _spring(dt, k = 60, d = 14) {
@@ -205,7 +245,9 @@ export class ChaseCamera {
   }
 
   _apply(dt, speed) {
-    if (this.pos.y < 0.06) this.pos.y = 0.06;
+    // Golvet följer marken: i en hålväg under noll ska kameran med ner, inte hänga kvar på 6 cm över havet
+    const floor = (this.groundAt ? this.groundAt(this.pos.x, this.pos.z) : 0) + CLEAR;
+    if (this.pos.y < floor) this.pos.y = floor;
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.lookAt);
     this._shake(dt);

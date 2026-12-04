@@ -117,7 +117,7 @@ export class Hud {
     const el = document.getElementById('raceinfo');
     if (!el) return;
     const row = (k, v) => (v == null || v === '' ? '' : `<div><span class="k">${k}:</span> <span class="v">${v}</span></div>`);
-    el.innerHTML = row('Spelläge', info.mode) + row('Etapp', info.stage) + row('Bana', info.track) + row('Längd', info.length) + row('Varv', info.laps);
+    el.innerHTML = row('Spelläge', info.mode) + row('Etapp', info.stage) + row('Bana', info.track) + row('Längd', info.length) + row('Varv', info.laps) + row('Styr', info.keys);
     el.classList.add('show');
     this.cache.intro = undefined; // så att kortet döljs om introt hoppas över
     clearTimeout(this._infoT);
@@ -189,8 +189,8 @@ export class Hud {
   update(dt, { race, racer, vehicle, racers }) {
     const laps = race.laps;
     this.text('lap', `${Math.min(racer.lap, laps)}/${laps}`);
-    this.text('tLast', formatTime(racer.lastLap) ?? '00:00:000');
-    this.text('tBest', formatTime(racer.bestLap) ?? '05:00:000');
+    this.text('tLast', formatTime(racer.lastLap) ?? '--:--:---');
+    this.text('tBest', formatTime(racer.bestLap) ?? '--:--:---');
     this.text('tLap', formatTime(racer.started ? racer.lapTime : 0));
     this.text('tRace', formatTime(race.time));
     this.text('posNum', String(racer.position));
@@ -238,14 +238,14 @@ export class Hud {
     if (done && racers && performance.now() - (this._resultsAt || 0) > 500) this._results(racers);
 
     // Fel håll har företräde framför andra meddelanden
-    if (racer.wrongWay && !done) this.message('WRONG WAY!', { warn: true, time: 0.3 });
+    if (racer.wrongWay && !done) this.message('FEL HÅLL!', { warn: true, time: 0.3 });
     if (this.msgTimer > 0) {
       this.msgTimer -= dt;
       if (this.msgTimer <= 0) this.el.message.classList.remove('show');
     }
     if (race.state === 'finished') this.helpTimer = 0;
     if (this.helpTimer > 0) {
-      this.helpTimer -= dt;
+      if (race.state !== 'intro') this.helpTimer -= dt; // rutan är dold under svepet: tiden räknas från att den syns
       this.set('help', this.helpTimer > 0, (v) => this.el.help.classList.toggle('hidden', !v));
     } else this.set('help', false, () => this.el.help.classList.add('hidden'));
   }

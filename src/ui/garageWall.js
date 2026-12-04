@@ -48,7 +48,7 @@ const CSS = `
 #garage .gb-win img { position: absolute; left: 50%; top: 52%; width: 112%; transform: translate(-50%, -50%); pointer-events: none; }
 #garage .gb-win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.55) 0 12%, rgba(255,255,255,0) 13% 44%, rgba(255,255,255,.22) 45% 52%, rgba(255,255,255,0) 53%); }
 #garage .gb-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 14%; display: flex; align-items: center; justify-content: space-between; padding: 0 5%;
-  background: #5a2a12; color: #f4e7c5; font-size: 1.15vh; letter-spacing: .1vh; font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 700; }
+  background: #5a2a12; color: #f4e7c5; font-size: max(8px, 1.15vh); letter-spacing: .1vh; font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 700; }
 #garage .gb-burst { position: absolute; right: -4%; top: 16%; width: 30%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; text-align: center;
   background: #e03a2a; color: #fff6d8; font-size: 1.25vh; line-height: 1.05; transform: rotate(12deg);
   clip-path: polygon(50% 0, 61% 14%, 79% 7%, 80% 25%, 98% 28%, 88% 43%, 100% 57%, 84% 64%, 88% 82%, 70% 80%, 62% 97%, 50% 84%, 38% 97%, 30% 80%, 12% 82%, 16% 64%, 0 57%, 12% 43%, 2% 28%, 20% 25%, 21% 7%, 39% 14%); }
@@ -64,7 +64,7 @@ const CSS = `
 #garage .gbox.hover .gb-lock { animation: gb-swing .7s ease-out; }
 @keyframes gb-swing { 0% { transform: translate(-50%, -50%) rotate(-22deg); } 40% { transform: translate(-50%, -50%) rotate(10deg); } 70% { transform: translate(-50%, -50%) rotate(-10deg); } 100% { transform: translate(-50%, -50%) rotate(-6deg); } }
 #garage .gb-info { position: absolute; top: -4%; width: 104%; padding: .8vh 1vh .9vh; border-radius: .9vh; background: #f4e7c5; color: #3b2412; opacity: 0; pointer-events: none;
-  font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 400; font-size: .95vh; line-height: 1.3; box-shadow: 0 0 0 .2vh #5a2a12, 0 1vh 1.4vh rgba(0,0,0,.5); transition: opacity .15s; }
+  font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 400; font-size: max(8.5px, 1.1vh); line-height: 1.3; box-shadow: 0 0 0 .2vh #5a2a12, 0 1vh 1.4vh rgba(0,0,0,.5); transition: opacity .15s; }
 #garage .gbox.right .gb-info { left: 104%; }
 #garage .gbox.left .gb-info { right: 104%; }
 #garage .gbox.hover .gb-info { opacity: 1; }
@@ -191,7 +191,7 @@ export class GarageWall {
     this.el.innerHTML = `<div class="sign">★ ${this.opts.title || 'BILHYLLAN'} ★<small>${progressSummary().carsUnlocked} av ${CAR_ORDER.length} bilar upplåsta</small></div>
       <div class="trophies"><b>Slagna rivaler</b>${trophies}</div>
       <div class="wall">${rows.map((r) => `<div class="shelf">${r}</div>`).join('')}</div>
-      <div class="hint">För musen över en kartong · ${this.opts.onPick ? 'klicka eller tryck Enter för att köra med bilen' : 'klicka eller tryck Enter för att välja bilen'} · Esc tillbaka</div>`;
+      <div class="hint">${this.opts.note ? `${this.opts.note}<br>` : ''}För musen över en kartong · ${this.opts.onPick ? 'klicka eller tryck Enter för att köra med bilen' : 'klicka eller tryck Enter för att välja bilen'} · Esc tillbaka</div>`;
     this.boxes = [...this.el.querySelectorAll('.gbox')];
     this.boxes.forEach((b, i) => {
       b.addEventListener('mouseenter', () => this._focus(i, false));
@@ -216,6 +216,12 @@ export class GarageWall {
     this.boxes.forEach((b, k) => b.classList.toggle('mine', k === this.index));
     // Bilval inför ett lopp: stäng och gå vidare (utan att räknas som Esc)
     if (this.opts.onPick) { this.isOpen = false; this.el.classList.remove('on'); this.opts.onPick(); }
+  }
+
+  // Handkontrollen (input/padNav.js): samma som tangenterna
+  nav(name) {
+    const code = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter', start: 'Enter', back: 'Escape' }[name];
+    if (code) this.key(code);
   }
 
   // Tangenter medan väggen är öppen. Returnerar true om tangenten togs om hand.

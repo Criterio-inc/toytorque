@@ -27,6 +27,7 @@ export const spokstaden = {
   fog: { near: 30, far: 165, color: 0xdcb88e },
   // Dammig ökenhimmel: blekblå överst, sandfärgad horisont, tunna moln
   skyDome: { top: 0x5f93cf, horizon: 0xe9c79c, cloud: 0xfff0dc, cloudShade: 0xc9a680, coverage: 0.36 },
+  look: { ao: 0 }, // hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
   lighting: {
     sun: { color: 0xffcf98, intensity: 3.1, offset: [-21, 13, 11] },
     hemi: { sky: 0xf2d8b8, ground: 0x8a5c36, intensity: 0.55 },

@@ -6,11 +6,13 @@ import { formatTime, ordinal } from './hud.js';
 import { isCarUnlocked, isCupOpen, unlockHint, applyTimeTrial, progressSummary, setDevAll, resetProgress, CHALLENGE, fmt as fmtChallenge } from '../race/progress.js';
 import { loadStuntProgress } from '../stunt/stunt.js';
 import { TrackEditor } from '../editor/editor.js';
+import { PadNav } from '../input/padNav.js';
 
 // ---------------------------------------------------------------------------
 // Menyerna: startmeny, bilval, banval, mästerskap, tidskörning, inställningar,
 // paus och resultat. Bakom menyn går ett demolopp med filmkameror.
-// Styrs med piltangenter/WASD, Enter och Esc (eller musen).
+// Styrs med piltangenter/WASD, Enter och Esc, med musen, eller med handkontroll
+// (styrkors, A, B, Start). Tangentbord och handkontroll går samma väg: _nav().
 // ---------------------------------------------------------------------------
 
 const CLASSES = ['Rookie', 'Amateur', 'Advanced', 'Semi-Pro', 'Pro'];
@@ -53,6 +55,13 @@ const LOGO_SVG = `<svg class="brand" viewBox="0 0 1200 330" overflow="visible" x
   </g>
 </svg>`;
 const DIFF = [['easy', 'Lätt'], ['normal', 'Normal'], ['hard', 'Svår']];
+// Grafik: Auto sänker sig själv när datorn inte hinner (core/game.js)
+const GFX = [['auto', 'Auto'], ['high', 'Tuff'], ['low', 'Enkel']];
+// Tangent → menykommando (samma namn som handkontrollen ger i input/padNav.js)
+const KEY_NAV = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  Enter: 'select', NumpadEnter: 'select', Space: 'select', Escape: 'back', Backspace: 'back',
+};
 // Körhjälp för spelarnas bilar: antisladd, antispinn och hjälp vid väggträffar
 const ASSIST = [['off', 'Av', 0], ['normal', 'Normal', 0.4], ['high', 'Mycket', 1]];
 const assistOf = (k) => (ASSIST.find((a) => a[0] === k) || ASSIST[1])[2];
@@ -61,10 +70,10 @@ export class Menu {
   constructor(game) {
     this.game = game;
     this.levels = game.levels;
-    this.settings = { difficulty: 'normal', laps: 3, opponents: 7, weapons: true, gfx: 'high', assist: 'normal', ...loadSettings() };
+    this.settings = { difficulty: 'normal', laps: 3, opponents: 7, weapons: true, gfx: 'auto', assist: 'normal', ...loadSettings() };
     game.setAssist(assistOf(this.settings.assist));
     if (this.settings.evening) game.evening = true; // ?kvall=1 i adressen gäller annars
-    game.setGraphics(this.settings.gfx === 'low');
+    game.setGraphics(this.settings.gfx);
     game.shakeOn = this.settings.shake !== false;
     this.sel = { carId: game.carId, cls: CARS[game.carId].cls, level: game.levelDef.id, cup: CUPS[0] };
     this.stack = [];
@@ -74,6 +83,8 @@ export class Menu {
     this.cup = null;
     this.resultShown = false;
     this.swallowUntil = 0;
+    this.pad = new PadNav();
+    game.helpLong = !this.settings.helpSeen; // hela hjälprutan visas länge bara första loppet
 
     this.el = document.createElement('div');
     this.el.id = 'menu';
@@ -158,22 +169,42 @@ export class Menu {
   ui(name) { this.game.events.emit('ui', { name }); }
 
   _key(e) {
+    // Hållen Enter får inte rusa genom bilhyllan och banvalet in i ett lopp
+    if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { if (this.open || this.wall?.isOpen) e.preventDefault(); return; }
     // Garagets vägg ligger ovanpå menyn och tar tangenterna själv
     if (this.wall?.isOpen) { if (this.wall.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     if (!this.open) return;
-    const items = this.screen.items.filter((i) => !i.disabled);
-    const cur = items[this.index];
-    const k = e.code;
-    if (k === 'ArrowUp' || k === 'KeyW') { this.index = (this.index - 1 + items.length) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
-    else if (k === 'ArrowDown' || k === 'KeyS') { this.index = (this.index + 1) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
-    else if (k === 'ArrowLeft' || k === 'KeyA') { if (cur?.left) { cur.left(); this.ui('move'); this.render(); } else if (this.screen.left) { this.screen.left(); this.ui('move'); } }
-    else if (k === 'ArrowRight' || k === 'KeyD') { if (cur?.right) { cur.right(); this.ui('move'); this.render(); } else if (this.screen.right) { this.screen.right(); this.ui('move'); } }
-    else if (k === 'Enter' || k === 'Space') { if (cur?.select) { this.ui('select'); cur.select(); } }
-    else if (k === 'Escape' || k === 'Backspace') { if (this.screen.onBack) this.screen.onBack(); else if (this.stack.length) this.back(); }
-    else return;
+    const name = KEY_NAV[e.code];
+    if (!name) return;
+    this._nav(name);
     e.preventDefault();
     // Samma tangenttryck får inte nå banbyggaren som just öppnades (Enter la annars en bit)
     e.stopImmediatePropagation();
+  }
+
+  // Ett menykommando: upp, ner, vänster, höger, välj, bakåt eller start,
+  // oavsett om det kom från tangentbordet eller handkontrollen
+  _nav(name) {
+    const items = this.screen.items.filter((i) => !i.disabled);
+    const cur = items[this.index];
+    if (name === 'up') { this.index = (this.index - 1 + items.length) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
+    else if (name === 'down') { this.index = (this.index + 1) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
+    else if (name === 'left') { if (cur?.left) { cur.left(); this.ui('move'); this.render(); } else if (this.screen.left) { this.screen.left(); this.ui('move'); } }
+    else if (name === 'right') { if (cur?.right) { cur.right(); this.ui('move'); this.render(); } else if (this.screen.right) { this.screen.right(); this.ui('move'); } }
+    else if (name === 'start' && this.screen.onStart) this.screen.onStart();
+    else if (name === 'select' || name === 'start') { if (cur?.select) { this.ui('select'); cur.select(); } }
+    else if (name === 'back') { if (this.screen.onBack) this.screen.onBack(); else if (this.stack.length) this.back(); }
+  }
+
+  // Handkontrollens menykommandon går till den som har skärmen just nu. Utan
+  // meny pausar Start loppet, via spelets vanliga knappväg.
+  _padEvent(ev) {
+    const g = this.game;
+    if (this.editor?.isOpen) return;
+    if (this.wall?.isOpen) this.wall.nav(ev);
+    else if (g.replaying) g.replay?.nav(ev);
+    else if (this.open) this._nav(ev);
+    else if (ev === 'start' && performance.now() >= this.swallowUntil) g.input.queue.push('pause');
   }
 
   // Under lopp: Esc öppnar paus. Med menyn öppen äter vi alla spelets knappar.
@@ -191,6 +222,9 @@ export class Menu {
   // Efter målgång: visa resultatmenyn en stund senare
   // Anropas av spelet varje bild (fungerar även när fönstret är dolt)
   tick() {
+    for (const ev of this.pad.poll()) this._padEvent(ev);
+    // Startmenyns rad om ljudet byts när ljudet kommit igång
+    if (this.open && this.screen?.title === 'LOGO' && this.screen.hint !== this._hintShown) this.render();
     {
       const g = this.game;
       if (g.race.state !== 'finished') { this.resultShown = false; this._finishAt = 0; }
@@ -209,6 +243,7 @@ export class Menu {
 
   // --- Skärmar ------------------------------------------------------------------
   mainScreen() {
+    const self = this;
     return {
       title: 'LOGO', sub: 'Radiostyrd racing',
       items: [
@@ -226,9 +261,12 @@ export class Menu {
       ],
       onBack: () => {},
       enter: () => this._demoBehind(),
-      hint: '↑↓ välj · Enter starta',
+      // Webbläsaren släpper inte ljudet förrän spelaren tryckt på något; säg det i stället för att vara tyst
+      get hint() { return self._audioWaiting() ? 'Tryck på valfri tangent för ljud · ↑↓ välj · Enter starta' : '↑↓ välj · Enter starta'; },
     };
   }
+
+  _audioWaiting() { const ctx = this.game.audio?.context; return !!this.game.audio && (!ctx || ctx.state !== 'running'); }
 
   // Bilvalet inför ett lopp görs vid bilhyllan (ui/garageWall.js). Skärmen här under är
   // tom: den finns för att Esc från nästa skärm ska leda tillbaka till hyllan.
@@ -240,6 +278,8 @@ export class Menu {
         (this.wall ||= new GarageWall(this.game)).open(this.sel, () => { if (this.screen === scr) (scr.onBack ? scr.onBack() : this.back()); }, {
           key: player === 2 ? 'carId2' : 'carId',
           title: player === 2 ? 'SPELARE 2: VÄLJ BIL' : this.flow === 'race2' ? 'SPELARE 1: VÄLJ BIL' : 'VÄLJ BIL',
+          note: player === 2 ? 'Spelare 2 kör med piltangenterna eller den andra handkontrollen: höger Shift skjuter, komma ger turbo, N spolar tillbaka, punkt sätter tillbaka på vägen'
+            : this.flow === 'race2' ? 'Spelare 1 kör med WASD eller den första handkontrollen: mellanslag skjuter, Q ger turbo, B spolar tillbaka, R sätter tillbaka på vägen' : '',
           onPick: () => next(),
         });
       },
@@ -308,6 +348,7 @@ export class Menu {
       g.setup({ mode: 'demo', level: this.sel.level, carId: this.sel.carId });
     }, 650);
     const dusk = () => !!this.game.evening;
+    const self = this;
     const scr = {
       title: 'Välj bana',
       // Banor med kvällsvariant växlas med ◀▶; valet sparas och gäller alla lägen
@@ -323,7 +364,8 @@ export class Menu {
         preview();
       },
       onMove: (item) => { this.sel.level = item.id; this.render(); preview(); },
-      hint: '↑↓ bana · ◀▶ dag eller kväll · Enter kör · Esc tillbaka',
+      // Bara banor med kvällsvariant har pilarna
+      get hint() { return self.levels.find((l) => l.id === self.sel.level)?.evening ? '↑↓ bana · ◀▶ dag eller kväll · Enter kör · Esc tillbaka' : '↑↓ bana · Enter kör · Esc tillbaka'; },
     };
     return scr;
   }
@@ -370,6 +412,7 @@ export class Menu {
   // Får bara anropas en gång per målgång: segern sparas här
   rivalResultScreen() {
     const r = this.rival, res = recordDuel(r.id, this.game.racer.position);
+    if (res.won && !res.cars?.length) this.game.events.emit('podium', { won: true });
     const items = [];
     if (res.next) items.push({ label: `Nästa rival: ${res.next.name}`, select: () => { this.rival = res.next; this.startDuel(); } });
     items.push({ label: res.won ? 'Kör duellen igen' : 'Försök igen', select: () => this.startDuel() });
@@ -418,10 +461,11 @@ export class Menu {
       { get label() { return `Varv: ${s.laps}`; }, left: () => { s.laps = Math.max(1, s.laps - 1); }, right: () => { s.laps = Math.min(9, s.laps + 1); } },
       { get label() { return `Motståndare: ${s.opponents}`; }, left: () => { s.opponents = Math.max(0, s.opponents - 1); }, right: () => { s.opponents = Math.min(7, s.opponents + 1); } },
       { get label() { return `Vapen: ${s.weapons ? 'På' : 'Av'}`; }, left: () => { s.weapons = !s.weapons; }, right: () => { s.weapons = !s.weapons; } },
-      { get label() { return `Grafik: ${s.gfx === 'low' ? 'Enkel' : 'Tuff'}`; }, left: () => { s.gfx = s.gfx === 'low' ? 'high' : 'low'; this.game.setGraphics(s.gfx === 'low'); }, right: () => { s.gfx = s.gfx === 'low' ? 'high' : 'low'; this.game.setGraphics(s.gfx === 'low'); } },
+      { get label() { return `Grafik: ${GFX.find((g) => g[0] === s.gfx)?.[1] ?? 'Auto'}`; }, left: () => { s.gfx = cyc(GFX.map((g) => g[0]), s.gfx, -1); this.game.setGraphics(s.gfx); }, right: () => { s.gfx = cyc(GFX.map((g) => g[0]), s.gfx, 1); this.game.setGraphics(s.gfx); } },
       { get label() { return `Skakning: ${s.shake !== false ? 'På' : 'Av'}`; }, left: () => { s.shake = s.shake === false; this.game.shakeOn = s.shake; }, right: () => { s.shake = s.shake === false; this.game.shakeOn = s.shake; } },
     ];
     if (vol()) {
+      items.push({ get label() { return `Ljud: ${vol().muted ? 'Av' : 'På'}`; }, left: () => this.game.audio.mute(), right: () => this.game.audio.mute() });
       for (const [k, name] of [['music', 'Musik'], ['sfx', 'Ljudeffekter']]) {
         items.push({
           get label() { return `${name}: ${Math.round((vol()[k] ?? 1) * 10)}`; },
@@ -449,6 +493,7 @@ export class Menu {
         { label: 'Till startmenyn', select: () => this.home() },
       ],
       onBack: () => this.hide(),
+      onStart: () => this.hide(),
       hint: 'Esc fortsätt',
     };
   }
@@ -459,6 +504,7 @@ export class Menu {
     const best = g.ghost?.bestTime;
     // Tidskörning: jämför bästa varvet med banans utmaningstid (en gång per målgång)
     const tt = g.mode === 'timetrial' ? applyTimeTrial(g.levelDef.id, r.bestLap) : null;
+    if (tt?.beaten && !tt.cars?.length) g.events.emit('podium', { won: true }); // utmaningstiden slagen
     // Två spelare: vem av spelarna kom först, och båda placeringarna
     const r2 = g.p2?.racer;
     const pl = (x) => `${x.position}${ordinal(x.position)}`;
@@ -467,7 +513,7 @@ export class Menu {
       sub: r2 ? `${g.levelDef.name} · Spelare 1: ${pl(r)} · Spelare 2: ${pl(r2)}` : `${g.levelDef.name} · ${CARS[g.carId].name}`,
       items: [
         { label: 'Kör igen', select: () => { this.hide(); this._restart(); } },
-        this.flow === 'editor' ? { label: 'Till banbyggaren', select: () => this.openEditor() } : { label: 'Byt bana', select: () => { this.stack = []; this.screen = null; this.go(this.trackScreen(() => (this.flow === 'timetrial' ? this.startTimeTrial() : this.startRace(this.flow === 'race2' ? 2 : 1))), { replace: true }); } },
+        this.flow === 'editor' ? { label: 'Till banbyggaren', select: () => this.openEditor() } : { label: 'Byt bana', select: () => { this.stack = []; this.screen = null; const scr = this.trackScreen(() => (this.flow === 'timetrial' ? this.startTimeTrial() : this.startRace(this.flow === 'race2' ? 2 : 1))); scr.onBack = () => this.home(); this.go(scr, { replace: true }); } },
         ...this._replayItem(() => scr),
         { label: 'Till startmenyn', select: () => this.home() },
       ],
@@ -492,6 +538,7 @@ export class Menu {
       sub: newCars.length === 1 ? 'En ny bil i garaget' : `${newCars.length} nya bilar i garaget`,
       items: [{ label: 'Fortsätt', select: cont }],
       side: () => `<div class="unlockgrid">${newCars.map((id) => carCard(CARS[id], true)).join('')}</div>`,
+      enter: () => this.game.events.emit('unlock'),
       onBack: cont,
       hint: 'Enter fortsätt',
     };
@@ -570,6 +617,7 @@ export class Menu {
   cupResultScreen() {
     const c = this.cup;
     const outcome = c.record(this.game.race.racers);
+    if (outcome === 'done' || outcome === 'failed') this.game.events.emit('podium', { won: outcome === 'done' && c.won });
     const titles = { next: 'Vidare!', retry: 'Försök igen', failed: 'Utslagen', done: c.won ? `Du vann ${c.cup.name}!` : `${c.cup.name} klar` };
     const items = [];
     if (outcome === 'next') items.push({ label: `Nästa lopp: ${this._levelName(c.level)}`, select: () => this.startCupRound() });
@@ -672,7 +720,10 @@ export class Menu {
   }
 
   // Knappen som startade loppet ska inte nå det nya loppet (setup kan ta tid)
-  _swallow() { this.game.input.queue.length = 0; this.swallowUntil = performance.now() + 150; }
+  _swallow() {
+    this.game.input.queue.length = 0; this.swallowUntil = performance.now() + 150;
+    if (!this.settings.helpSeen) { this.settings.helpSeen = true; saveSettings(this.settings); }
+  }
 
   _demoBehind() { if (this.game.mode !== 'demo') this.game.setup({ mode: 'demo', level: this._randomLevel() }); }
 
@@ -705,6 +756,7 @@ export class Menu {
       bind = set(q('ul'), rows);
       set(q('.side'), side);
       set(q('.hintbar'), s.hint || '');
+      this._hintShown = s.hint;
     } else {
       this.el.innerHTML = `
       <div class="panel">
@@ -715,6 +767,7 @@ export class Menu {
       ${side != null ? `<div class="side">${side}</div>` : ''}
       <div class="hintbar">${s.hint || ''}</div>`;
       this._drawn = s;
+      this._hintShown = s.hint;
       for (const [sel, html] of [['.logo', s.title], ['.sub', s.sub], ['ul', rows], ['.side', side], ['.hintbar', s.hint || '']]) { const el = q(sel); if (el) el._h = html; }
     }
     if (!bind) return;
@@ -722,7 +775,19 @@ export class Menu {
       const i = +li.dataset.i;
       if (i < 0) return;
       li.onmouseenter = () => { if (this.index !== i) { this.index = i; this.render(); this.screen.onMove?.(this.screen.items.filter((x) => !x.disabled)[i]); } };
-      li.onclick = () => { const it = this.screen.items.filter((x) => !x.disabled)[i]; this.ui('select'); it.select?.(); };
+      li.onclick = (ev) => {
+        const it = this.screen.items.filter((x) => !x.disabled)[i];
+        // Rader med ◀▶ stegas med klick: på en pil, eller på vänster eller höger halva av en rad som inte går att välja
+        const arr = ev.target.closest?.('.arr');
+        if ((it.left || it.right) && (arr || !it.select)) {
+          const r = li.getBoundingClientRect();
+          const back = arr ? arr === li.firstElementChild : ev.clientX < r.left + r.width / 2;
+          const fn = back ? it.left : it.right;
+          if (fn) { fn(); this.ui('move'); this.render(); }
+          return;
+        }
+        this.ui('select'); it.select?.();
+      };
     });
   }
 }
@@ -759,7 +824,8 @@ function lockedCard(d, hint) {
 }
 
 function trackCard(l, menu) {
-  return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${menu.settings.opponents} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}</p></div>`;
+  const opp = menu.flow === 'race2' ? Math.min(6, menu.settings.opponents) : menu.settings.opponents; // delad skärm kör med högst sex
+  return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}</p></div>`;
 }
 
 function table(rows) {
@@ -780,10 +846,11 @@ function loadSettings() {
   const pick = (k, ok) => { if (ok.includes(raw[k])) out[k] = raw[k]; };
   pick('difficulty', DIFF.map((d) => d[0]));
   pick('assist', ASSIST.map((a) => a[0]));
-  pick('gfx', ['high', 'low']);
+  pick('gfx', ['auto', 'high', 'low']);
   pick('weapons', [true, false]);
   pick('shake', [true, false]);
   pick('evening', [true, false]);
+  pick('helpSeen', [true]);
   if (Number.isInteger(raw.laps)) out.laps = Math.max(1, Math.min(9, raw.laps));
   if (Number.isInteger(raw.opponents)) out.opponents = Math.max(0, Math.min(7, raw.opponents));
   return out;

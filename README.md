@@ -28,7 +28,7 @@ Det finns tio vapen, bland annat fyrverkerier, elchock, olja och bomb. Allt är 
 | C | byt kamera |
 | Esc | paus |
 
-Handkontroll fungerar också. Spelare 2 kör med piltangenterna.
+Handkontroll fungerar också, i menyerna och i loppet: styrkorset väljer, A bekräftar, B går tillbaka och Start pausar. Spelare 2 kör med piltangenterna (höger Shift skjuter) eller med en andra handkontroll.
 
 ## Kom igång
 

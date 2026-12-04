@@ -33,7 +33,14 @@ class AudioSystem {
     this.game = game;
     this.ctx = null;
     this.vol = { master: 0.8, music: 0.55, sfx: 0.9, muted: false };
-    try { Object.assign(this.vol, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* privat läge */ }
+    // Det sparade läget tas bara in om det ser rätt ut; annars gäller standard (ett trasigt värde gav annars evig tystnad)
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE) || '{}');
+      if (raw && typeof raw === 'object') {
+        for (const k of ['master', 'music', 'sfx']) if (Number.isFinite(raw[k])) this.vol[k] = clamp(raw[k]);
+        if (raw.muted === true) this.vol.muted = true;
+      }
+    } catch { /* privat läge eller trasigt värde */ }
     this.wantMusic = null;
     this.lastImpact = 0;
     this.impactVoices = [];
@@ -250,6 +257,11 @@ class AudioSystem {
       S('fire', { ...o, id: 'turbo' });
     });
     on('rewind', (d) => S(d.phase === 'start' ? 'respawn' : 'armed'));
+    // Ögonblick som var tysta: egen träff, fel håll, upplåsning, podium
+    on('hit', (d) => { if (d.car?.racer?.isPlayer) S('ouch'); });
+    on('wrongWay', () => S('wrongWay'));
+    on('unlock', () => { S('finish', { first: true }); this.fanfareDuck = 2.2; });
+    on('podium', (d) => { S('finish', { first: !!d.won }); this.fanfareDuck = 2.2; });
     on('ui', (d) => S('ui', { name: d.name }));
   }
 
@@ -275,13 +287,13 @@ class AudioSystem {
     const nowMs = performance.now();
     const dt = Math.min(0.1, (nowMs - this.lastFrame) / 1000);
     this.lastFrame = nowMs;
-    if (!this.ctx) {
-      // Handkontroll som första gest
+    if (!this.live) {
+      // Handkontroll som första gest. Webbläsaren räknar inte en knapp som en
+      // gest, så varje tryck får försöka igen tills ljudet går, inte bara det första.
       const pads = navigator.getGamepads?.() || [];
       for (const p of pads) if (p && p.buttons.some((b) => b.pressed)) { this.unlock(); break; }
       return;
     }
-    if (!this.live) return;
     const g = this.game, t = this.ctx.currentTime;
 
     // Ny bana / omstart

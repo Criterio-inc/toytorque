@@ -32,6 +32,7 @@ export const kryssaren = {
   skyGradient: ['#2a6cbd', '#d3e8f4', '#9cc6e0'],
   fog: { near: 120, far: 320, color: 0xd3e8f4 },
   skyDome: { top: 0x1a62c8, horizon: 0xa9d4f2, cloud: 0xffffff, cloudShade: 0x9db3cf, coverage: 0.42 },
+  look: { ao: 0 }, // hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
   lighting: {
     sun: { color: 0xfff3de, intensity: 3.1, offset: SUN },
     hemi: { sky: 0xbddcff, ground: 0x8a6a48, intensity: 0.55 },
