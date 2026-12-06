@@ -117,7 +117,7 @@ export class Hud {
     const el = document.getElementById('raceinfo');
     if (!el) return;
     const row = (k, v) => (v == null || v === '' ? '' : `<div><span class="k">${k}:</span> <span class="v">${v}</span></div>`);
-    el.innerHTML = row('Spelläge', info.mode) + row('Etapp', info.stage) + row('Bana', info.track) + row('Längd', info.length) + row('Varv', info.laps) + row('Styr', info.keys);
+    el.innerHTML = row('Spelläge', info.mode) + row('Etapp', info.stage) + row('Bana', info.track) + row('Längd', info.length) + row('Varv', info.laps) + row('Spöke', info.ghost) + row('Styr', info.keys);
     el.classList.add('show');
     this.cache.intro = undefined; // så att kortet döljs om introt hoppas över
     clearTimeout(this._infoT);

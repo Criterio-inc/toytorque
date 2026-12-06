@@ -1,5 +1,6 @@
 import { CARS, CAR_ORDER, carStats } from '../vehicle/carDefs.js';
-import { CUPS, Championship, loadProgress, QUALIFY } from '../race/championship.js';
+import { CUPS, Championship, loadProgress, QUALIFY, saveCupState, loadCupState, clearCupState } from '../race/championship.js';
+import { loadRecords, bestLap, recordLap, resetRecords } from '../race/records.js';
 import { RIVALS, loadRivals, isRivalOpen, recordDuel } from '../race/rivals.js';
 import { GarageWall } from './garageWall.js';
 import { formatTime, ordinal } from './hud.js';
@@ -29,6 +30,8 @@ const BLURB = {
   supermarket: 'Supermarketen. Hyllgångar utan kantvallar, där gondolerna, frysdiskarna och backstaplarna är kanterna. Kampanjhopp, lastkajen och det hala frysrummet.',
 };
 const SETTINGS_KEY = 'revolt.settings';
+// Utvecklarläget (lås upp allt) visas bara med ?dev=1 i adressen: i spelarens meny låg det tre tryck från startmenyn
+const DEV_MODE = new URLSearchParams(location.search).has('dev');
 
 // Loggan som SVG: tjock svart kontur, vit innerkant, glansiga gradienter,
 // fartstreck och rutig flagga (i stil med ToyTorque-omslaget)
@@ -76,6 +79,12 @@ export class Menu {
     game.setGraphics(this.settings.gfx);
     game.shakeOn = this.settings.shake !== false;
     this.sel = { carId: game.carId, cls: CARS[game.carId].cls, level: game.levelDef.id, cup: CUPS[0] };
+    // Spelet minns senaste bil, bana och kameraläge
+    const s0 = this.settings;
+    if (s0.lastCar && CARS[s0.lastCar] && isCarUnlocked(s0.lastCar)) { this.sel.carId = s0.lastCar; this.sel.cls = CARS[s0.lastCar].cls; }
+    if (this.levels.some((l) => l.id === s0.lastLevel)) this.sel.level = s0.lastLevel;
+    game.cameraMode = s0.camera ?? 0;
+    game.events.on('camera', (d) => { this.settings.camera = d.mode; saveSettings(this.settings); });
     this.stack = [];
     this.index = 0;
     this.open = false;
@@ -211,6 +220,8 @@ export class Menu {
   _onGameAction(a) {
     if (this.editor?.isOpen) return true; // banbyggaren äter allt
     if (this.open || performance.now() < this.swallowUntil) return true;
+    // Esc efter målgången: resultatet visas direkt i stället för en paus ovanpå ett avslutat lopp
+    if (a === 'pause' && this.game.race.state === 'finished' && this.resultShown) { this._finishAt = performance.now() - 3000; return true; }
     if (a === 'pause') { this.go(this.pauseScreen(), { replace: true }); this.stack = []; return true; }
     if (a === 'restart' && this.game.race.state === 'finished') return true; // resultatmenyn sköter det
     // Inga genvägar i menyflöden: Enter mitt i loppet ska inte starta om (det görs i pausmenyn,
@@ -247,23 +258,33 @@ export class Menu {
     return {
       title: 'LOGO', sub: 'Radiostyrd racing',
       items: [
-        { label: 'Enkelt lopp', select: () => { this.flow = 'race'; this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startRace())))); } },
-        { label: 'Mästerskap', select: () => { this.flow = 'cup'; this.go(this.cupScreen()); } },
-        { get label() { return `Rivaler <small>${loadRivals().beaten.length}/${RIVALS.length}</small>`; }, select: () => { this.flow = 'rival'; this.go(this.rivalScreen()); } },
-        { label: 'Två spelare', select: () => { this.flow = 'race2'; this.go(this.carScreen(() => this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startRace(2))), 2)))); } },
-        { label: 'Tidskörning', select: () => { this.flow = 'timetrial'; this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startTimeTrial())))); } },
+        { label: 'Enkelt lopp', name: 'Enkelt lopp', desc: 'Ett lopp mot datorförare på valfri bana, med vapen. Senaste bilen är redan vald.', select: () => { this.flow = 'race'; this._quickRace(); } },
+        { label: 'Mästerskap', name: 'Mästerskap', desc: 'Fyra cuper med flera lopp och poäng. Vinster låser upp bilar och nästa cup.', select: () => { this.flow = 'cup'; this.go(this.cupScreen()); } },
+        { get label() { return `Rivaler <small>${loadRivals().beaten.length}/${RIVALS.length}</small>`; }, name: 'Rivaler', desc: 'Dueller en mot en på rivalens hemmabana. Slå alla åtta.', select: () => { this.flow = 'rival'; this.go(this.rivalScreen()); } },
+        { label: 'Två spelare', name: 'Två spelare', desc: 'Delad skärm: WASD mot piltangenterna, eller två handkontroller.', select: () => { this.flow = 'race2'; this.go(this.carScreen(() => this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startRace(2))), 2)))); } },
+        { label: 'Tidskörning', name: 'Tidskörning', desc: 'Ensam mot klockan och ditt eget spöke. Slå banans utmaningstid så låses en bil upp.', select: () => { this.flow = 'timetrial'; this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startTimeTrial())))); } },
         // --- Stuntläge: fri körning i Stuntarenan ---
-        { get label() { const p = loadStuntProgress(); return `Stuntarena <small>★ ${p.stars.length}/20${p.allStars ? ' · klar' : ''}</small>`; }, select: () => { this.flow = 'stunt'; this.go(this.carScreen(() => this.startStunt())); } },
+        { get label() { const p = loadStuntProgress(); return `Stuntarena <small>★ ${p.stars.length}/20${p.allStars ? ' · klar' : ''}</small>`; }, name: 'Stuntarena', desc: 'Fri körning i en arena med tjugo stjärnor att nå. Alla stjärnor ger en bil.', select: () => { this.flow = 'stunt'; this.go(this.carScreen(() => this.startStunt())); } },
         // Garaget: en vägg i en leksaksaffär med alla bilar i sina kartonger (ui/garageWall.js)
-        { get label() { return `Garage <small>${progressSummary().carsUnlocked}/${CAR_ORDER.length}</small>`; }, select: () => { (this.wall ||= new GarageWall(this.game)).open(this.sel, () => this.render()); } },
-        { label: 'Banbyggaren', select: () => this.openEditor() },
-        { label: 'Inställningar', select: () => this.go(this.optionsScreen()) },
+        { get label() { return `Garage <small>${progressSummary().carsUnlocked}/${CAR_ORDER.length}</small>`; }, name: 'Garage', desc: 'Alla bilar i sina kartonger, och vad som krävs för att låsa upp dem.', select: () => { (this.wall ||= new GarageWall(this.game)).open(this.sel, () => this.render()); } },
+        { label: 'Banbyggaren', name: 'Banbyggaren', desc: 'Rita en egen bana, spara den och kör den.', select: () => this.openEditor() },
+        { label: 'Inställningar', name: 'Inställningar', desc: 'Svårighet, körhjälp, grafik, ljud och framsteg.', select: () => this.go(this.optionsScreen()) },
       ],
+      // Ett kort som förklarar det markerade läget med en mening (startmenyn hade nio val utan förklaring)
+      side: () => { const it = self.screen?.items?.[self.index]; return it?.desc ? `<div class="card"><h3>${it.name}</h3><p>${it.desc}</p></div>` : null; },
       onBack: () => {},
       enter: () => this._demoBehind(),
       // Webbläsaren släpper inte ljudet förrän spelaren tryckt på något; säg det i stället för att vara tyst
       get hint() { return self._audioWaiting() ? 'Tryck på valfri tangent för ljud · ↑↓ välj · Enter starta' : '↑↓ välj · Enter starta'; },
     };
+  }
+
+  // Enkelt lopp: senaste bilen är redan vald, så banvalet kommer direkt. Bilhyllan ligger en Esc bort.
+  _quickRace() {
+    const carScr = this.carScreen(() => this.go(this.trackScreen(() => this.startRace())));
+    if (!this.settings.lastCar || !isCarUnlocked(this.sel.carId)) { this.go(carScr); return; }
+    this.go(this.trackScreen(() => this.startRace()));
+    this.stack.push({ screen: carScr, index: 0 }); // Esc från banvalet öppnar bilhyllan
   }
 
   _audioWaiting() { const ctx = this.game.audio?.context; return !!this.game.audio && (!ctx || ctx.state !== 'running'); }
@@ -349,21 +370,28 @@ export class Menu {
     }, 650);
     const dusk = () => !!this.game.evening;
     const self = this;
+    const cycDiff = (d) => { const ids = DIFF.map((x) => x[0]); return ids[(ids.indexOf(self.settings.difficulty) + d + ids.length) % ids.length]; };
     const scr = {
       title: 'Välj bana',
       // Banor med kvällsvariant växlas med ◀▶; valet sparas och gäller alla lägen
-      items: this.levels.map((l) => {
+      items: [...this.levels.map((l) => {
         const item = { get label() { return `${l.name}${l.evening ? (dusk() ? ' · kväll' : ' · dag') : ''}`; }, id: l.id, select: () => next() };
         if (l.evening) item.left = item.right = () => { this.settings.evening = this.game.evening = !dusk(); saveSettings(this.settings); preview(); };
         return item;
       }),
+      // Svårigheten går att ändra på vägen in i loppet, inte bara under Inställningar
+      ...(this.flow === 'timetrial' ? [] : [{
+        get label() { return `Svårighet: ${DIFF.find((d) => d[0] === self.settings.difficulty)[1]}`; },
+        left: () => { self.settings.difficulty = cycDiff(-1); saveSettings(self.settings); },
+        right: () => { self.settings.difficulty = cycDiff(1); saveSettings(self.settings); },
+      }])],
       side: () => trackCard(this.levels.find((l) => l.id === this.sel.level), this),
       enter: () => {
         this.index = Math.max(0, this.levels.findIndex((l) => l.id === this.sel.level));
         this.render();
         preview();
       },
-      onMove: (item) => { this.sel.level = item.id; this.render(); preview(); },
+      onMove: (item) => { if (item.id) { this.sel.level = item.id; preview(); } this.render(); },
       // Bara banor med kvällsvariant har pilarna
       get hint() { return self.levels.find((l) => l.id === self.sel.level)?.evening ? '↑↓ bana · ◀▶ dag eller kväll · Enter kör · Esc tillbaka' : '↑↓ bana · Enter kör · Esc tillbaka'; },
     };
@@ -412,6 +440,7 @@ export class Menu {
   // Får bara anropas en gång per målgång: segern sparas här
   rivalResultScreen() {
     const r = this.rival, res = recordDuel(r.id, this.game.racer.position);
+    recordLap(this.game.levelDef.id, this.game.racer.bestLap, this.game.carId, this.game.levelDef.layout ?? 1);
     if (res.won && !res.cars?.length) this.game.events.emit('podium', { won: true });
     const items = [];
     if (res.next) items.push({ label: `Nästa rival: ${res.next.name}`, select: () => { this.rival = res.next; this.startDuel(); } });
@@ -434,16 +463,17 @@ export class Menu {
 
   cupScreen() {
     const prog = loadProgress();
+    const saved = loadCupState();
     return {
       title: 'Mästerskap',
-      items: CUPS.map((c) => {
+      items: [...(saved ? [{ label: `Fortsätt: ${saved.cup.name}, lopp ${saved.round + 1} av ${saved.cup.races.length}`, select: () => { this.cup = saved; this.sel.cup = saved.cup; this.sel.carId = saved.carId; this.sel.cls = CARS[saved.carId].cls; this.startCupRound(); } }] : []), ...CUPS.map((c) => {
         const open = isCupOpen(c.id, prog);
         return {
           label: `${c.name}${prog.won.includes(c.id) ? ' ★' : ''}${open ? '' : ' (låst)'}`,
           disabled: !open,
           select: () => { this.sel.cup = c; this.go(this.carScreen(() => this.startCup())); },
         };
-      }),
+      })],
       side: () => `<div class="card"><h3>Så funkar det</h3><p>Åtta bilar kör ${CUPS[0].races.length}–${CUPS[CUPS.length - 1].races.length} lopp. Poäng 10, 6, 4, 3, 2, 1. Du måste bli topp ${QUALIFY} i varje lopp och har tre försök på dig. Vinner du cupen öppnas nästa.</p>
         ${CUPS.map((c) => `<p><b>${c.name}</b>: ${c.races.map((id) => this._levelName(id)).join(', ')} · ${DIFF.find((d) => d[0] === c.difficulty)[1]}</p>`).join('')}</div>`,
       enter: () => this._demoBehind(),
@@ -482,15 +512,22 @@ export class Menu {
   }
 
   pauseScreen() {
-    const stunt = this.game.mode === 'stunt';
+    const stunt = this.game.mode === 'stunt', cup = this.flow === 'cup';
+    // Mästerskapet har tre försök; en omstart från pausen får inte vara gratis, så den finns inte där
+    const leaveCup = () => this.go(this.confirmScreen('Lämna mästerskapet?', 'Loppet räknas som ett försök. Ställningen sparas, och du kan fortsätta senare från cupmenyn.', () => {
+      const c = this.cup;
+      c.tries--;
+      if (c.tries <= 0) { c.over = c.failed = true; clearCupState(); } else saveCupState(c);
+      this.home();
+    }, 'Ja, lämna'));
     return {
       title: 'Paus',
       items: [
         { label: 'Fortsätt', select: () => this.hide() },
-        { label: stunt ? 'Börja om' : 'Starta om loppet', select: () => { this.hide(); this._restart(); } },
+        ...(cup ? [] : [{ label: stunt ? 'Börja om' : 'Starta om loppet', select: () => { this.hide(); this._restart(); } }]),
         ...(stunt ? [{ label: 'Nollställ stjärnorna', select: () => { this.game.stunt?.resetStars(); this.hide(); this._restart(); } }] : []),
         ...(this.flow === 'editor' ? [{ label: 'Till banbyggaren', select: () => this.openEditor() }] : []),
-        { label: 'Till startmenyn', select: () => this.home() },
+        { label: 'Till startmenyn', select: () => (cup && !this.game.race.racers?.find((r) => r.isPlayer)?.finished ? leaveCup() : this.home()) },
       ],
       onBack: () => this.hide(),
       onStart: () => this.hide(),
@@ -508,10 +545,13 @@ export class Menu {
     // Två spelare: vem av spelarna kom först, och båda placeringarna
     const r2 = g.p2?.racer;
     const pl = (x) => `${x.position}${ordinal(x.position)}`;
+    const rec = recordLap(g.levelDef.id, r.bestLap, g.carId, g.levelDef.layout ?? 1);
+    const nextItem = this.flow === 'editor' ? null : this._nextItem();
     const scr = {
       title: g.mode === 'timetrial' ? 'Tidskörning' : r2 ? `Spelare ${r2.position < r.position ? 2 : 1} vann!` : `${pl(r)} plats`,
       sub: r2 ? `${g.levelDef.name} · Spelare 1: ${pl(r)} · Spelare 2: ${pl(r2)}` : `${g.levelDef.name} · ${CARS[g.carId].name}`,
       items: [
+        ...(nextItem ? [nextItem] : []),
         { label: 'Kör igen', select: () => { this.hide(); this._restart(); } },
         this.flow === 'editor' ? { label: 'Till banbyggaren', select: () => this.openEditor() } : { label: 'Byt bana', select: () => { this.stack = []; this.screen = null; const scr = this.trackScreen(() => (this.flow === 'timetrial' ? this.startTimeTrial() : this.startRace(this.flow === 'race2' ? 2 : 1))); scr.onBack = () => this.home(); this.go(scr, { replace: true }); } },
         ...this._replayItem(() => scr),
@@ -519,14 +559,34 @@ export class Menu {
       ],
       side: () => `<div class="card"><h3>Resultat</h3>
         <p>Total tid: <b>${formatTime(r.finishTime) ?? '--'}</b></p>
-        <p>Bästa varv: <b>${formatTime(r.bestLap) ?? '--'}</b></p>
-        ${best != null ? `<p>Banrekord (spöke): <b>${formatTime(best)}</b></p>` : ''}
+        <p>Bästa varv: <b>${formatTime(r.bestLap) ?? '--'}</b>${rec.improved ? ' <span class="ok">nytt banrekord!</span>' : rec.best != null ? ` · rekord ${formatTime(rec.best)}` : ''}</p>
+        ${best != null ? `<p>Spöke: <b>${formatTime(best)}</b></p>` : ''}
         ${tt?.challenge != null ? `<p>Utmaning: <b>${fmtChallenge(tt.challenge)}</b> · ${tt.beaten ? '<span class="ok">Slagen! ★</span>' : '<span class="no">Inte slagen</span>'}</p>` : ''}
         ${g.mode !== 'timetrial' ? resultsTable(g.race.racers) : ''}</div>`,
       onBack: () => this.home(),
       hint: 'Enter välj',
     };
     return this._withUnlocks(tt?.cars, scr);
+  }
+
+  // Resultatskärmens förstaval: det rimliga nästa steget. En rival som bor på banan och
+  // inte är slagen, annars nästa bana du inte har rekord på, annars nästa i listan.
+  _nextItem() {
+    const id = this.game.levelDef.id;
+    const st = loadRivals();
+    const ri = RIVALS.findIndex((r) => r.level === id);
+    if (ri >= 0 && isRivalOpen(ri, st) && !st.beaten.includes(RIVALS[ri].id)) {
+      const r = RIVALS[ri];
+      return { label: `Utmana ${r.name} här`, select: () => { this.flow = 'rival'; this.rival = r; this.startDuel(); } };
+    }
+    const ids = this.levels.map((l) => l.id), i = ids.indexOf(id);
+    if (i < 0) return null;
+    const rec = loadRecords();
+    const order = [...ids.slice(i + 1), ...ids.slice(0, i)];
+    const next = order.find((x) => !rec[x]) ?? order[0];
+    if (!next) return null;
+    const two = this.flow === 'race2', tt = this.flow === 'timetrial';
+    return { label: `Nästa bana: ${this._levelName(next)}`, select: () => { this.sel.level = next; this.hide(); if (tt) this.startTimeTrial(); else this.startRace(two ? 2 : 1); } };
   }
 
   // --- Upplåsning: "UPPLÅST!" före resultatskärmen om något nytt öppnats ---
@@ -552,8 +612,8 @@ export class Menu {
       title: 'Framsteg',
       get sub() { const p = sum(); return `${p.carsUnlocked}/${p.carsTotal} bilar · ${p.cupsWon}/${p.cupsTotal} cuper`; },
       items: [
-        { get label() { return `Utvecklarläge, lås upp allt: ${sum().devAll ? 'På' : 'Av'}`; }, select: () => { toggle(); this.render(); }, left: toggle, right: toggle },
-        { label: 'Nollställ framsteg', select: () => this.go(this.confirmScreen('Nollställ?', 'Cuper, bilar och tidsutmaningar börjar om från början. Spökbilar och stuntstjärnor finns kvar.', () => { resetProgress(); this.back(); })) },
+        ...(DEV_MODE ? [{ get label() { return `Utvecklarläge, lås upp allt: ${sum().devAll ? 'På' : 'Av'}`; }, select: () => { toggle(); this.render(); }, left: toggle, right: toggle }] : []),
+        { label: 'Nollställ framsteg', select: () => this.go(this.confirmScreen('Nollställ?', 'Cuper, bilar, tidsutmaningar, banrekord och ett pågående mästerskap börjar om från början. Spökbilar och stuntstjärnor finns kvar.', () => { resetProgress(); resetRecords(); clearCupState(); this.back(); })) },
         { label: 'Tillbaka', select: () => this.back() },
       ],
       side: () => {
@@ -586,10 +646,10 @@ export class Menu {
     };
   }
 
-  confirmScreen(title, text, yes) {
+  confirmScreen(title, text, yes, yesLabel = 'Ja, nollställ') {
     return {
       title,
-      items: [{ label: 'Nej', select: () => this.back() }, { label: 'Ja, nollställ', select: yes }],
+      items: [{ label: 'Nej', select: () => this.back() }, { label: yesLabel, select: yes }],
       side: () => `<div class="card"><p>${text}</p></div>`,
       hint: 'Enter välj · Esc avbryt',
     };
@@ -616,6 +676,7 @@ export class Menu {
 
   cupResultScreen() {
     const c = this.cup;
+    recordLap(this.game.levelDef.id, this.game.racer.bestLap, this.game.carId, this.game.levelDef.layout ?? 1);
     const outcome = c.record(this.game.race.racers);
     if (outcome === 'done' || outcome === 'failed') this.game.events.emit('podium', { won: outcome === 'done' && c.won });
     const titles = { next: 'Vidare!', retry: 'Försök igen', failed: 'Utslagen', done: c.won ? `Du vann ${c.cup.name}!` : `${c.cup.name} klar` };
@@ -642,6 +703,7 @@ export class Menu {
     this.stack = [];
     this.hide();
     this.game.raceInfo = { mode: players === 2 ? 'Två spelare' : 'Enkelt lopp' };
+    this._remember();
     this.game.setup({ mode: 'race', level: this.sel.level, carId: this.sel.carId, carId2: this.sel.carId2, players, opponents: s.opponents, difficulty: s.difficulty, laps: s.laps, weapons: s.weapons });
     this.game.audio?.playMusic?.(this.sel.level);
     this._swallow();
@@ -650,6 +712,7 @@ export class Menu {
   startTimeTrial() {
     this.stack = [];
     this.hide();
+    this._remember();
     this.game.setup({ mode: 'timetrial', level: this.sel.level, carId: this.sel.carId, laps: this.settings.laps, weapons: false });
     this.game.audio?.playMusic?.(this.sel.level);
     this._swallow();
@@ -666,6 +729,7 @@ export class Menu {
 
   startCup() {
     this.cup = new Championship(this.sel.cup, this.sel.carId);
+    saveCupState(this.cup); // en omladdning mitt i första loppet ska också gå att fortsätta
     this.startCupRound();
   }
 
@@ -679,10 +743,18 @@ export class Menu {
     this._swallow();
   }
 
+  // Samma bana igen: utan kamerasvepet, det är redan sett
   _restart() {
     const g = this.game;
-    g.setup({ mode: g.mode, level: g.levelDef.id, carId: g.carId, laps: g.opts.laps, weapons: g.opts.weapons, players: g.opts.players, carId2: g.opts.carId2, rival: g.opts.rival });
+    g.setup({ mode: g.mode, level: g.levelDef.id, carId: g.carId, laps: g.opts.laps, weapons: g.opts.weapons, players: g.opts.players, carId2: g.opts.carId2, rival: g.opts.rival, intro: 0 });
     this._swallow();
+  }
+
+  // Senaste bil och bana sparas, så att nästa "Enkelt lopp" börjar där
+  _remember() {
+    this.settings.lastCar = this.sel.carId;
+    this.settings.lastLevel = this.sel.level;
+    saveSettings(this.settings);
   }
 
   // --- Banbyggaren (src/editor) ---------------------------------------------------
@@ -825,7 +897,10 @@ function lockedCard(d, hint) {
 
 function trackCard(l, menu) {
   const opp = menu.flow === 'race2' ? Math.min(6, menu.settings.opponents) : menu.settings.opponents; // delad skärm kör med högst sex
-  return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}</p></div>`;
+  const rec = loadRecords()[l.id];
+  const record = rec && rec.layout === (l.layout ?? 1) ? `Rekord: <b>${formatTime(rec.lap)}</b>${rec.car && CARS[rec.car] ? ` med ${CARS[rec.car].name}` : ''}` : 'Inget rekord än';
+  const diff = menu.flow === 'timetrial' ? '' : ` · ${DIFF.find((d) => d[0] === menu.settings.difficulty)[1].toLowerCase()}`;
+  return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}${diff}</p><p class="meta">${record}</p></div>`;
 }
 
 function table(rows) {
@@ -852,6 +927,9 @@ function loadSettings() {
   pick('evening', [true, false]);
   pick('helpSeen', [true]);
   if (Number.isInteger(raw.laps)) out.laps = Math.max(1, Math.min(9, raw.laps));
+  if (typeof raw.lastCar === 'string' && CARS[raw.lastCar]) out.lastCar = raw.lastCar;
+  if (typeof raw.lastLevel === 'string') out.lastLevel = raw.lastLevel; // menyn kollar mot banlistan
+  if (Number.isInteger(raw.camera) && raw.camera >= 0 && raw.camera <= 3) out.camera = raw.camera;
   if (Number.isInteger(raw.opponents)) out.opponents = Math.max(0, Math.min(7, raw.opponents));
   return out;
 }
