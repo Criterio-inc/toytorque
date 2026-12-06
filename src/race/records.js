@@ -7,16 +7,16 @@
 // ---------------------------------------------------------------------------
 
 import { storeSafely } from './progress.js';
+import { loadObject } from '../util/saved.js';
 
 const KEY = 'revolt.records';
 const num = (n) => typeof n === 'number' && Number.isFinite(n);
 
 // { <bana>: { lap, car, layout } }. Trasiga poster faller bort.
 export function loadRecords() {
-  let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* trasig data: inga rekord */ }
+  const raw = loadObject(KEY, null);
   const out = {};
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  if (!raw) return out;
   for (const [id, r] of Object.entries(raw)) {
     if (!r || typeof r !== 'object' || !num(r.lap) || r.lap <= 0) continue;
     out[id] = { lap: r.lap, car: typeof r.car === 'string' ? r.car : null, layout: Number.isInteger(r.layout) ? r.layout : 1 };

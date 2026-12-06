@@ -6,6 +6,7 @@
 
 import { CARS } from '../vehicle/carDefs.js';
 import { loadProgress, saveProgress, applyCupWin, applyRaceWin, storeSafely } from './progress.js';
+import { loadObject } from '../util/saved.js';
 
 export const POINTS = [10, 6, 4, 3, 2, 1, 0, 0];
 export const QUALIFY = 3;
@@ -31,9 +32,8 @@ export function saveCupState(c) {
 export function clearCupState() { storeSafely(CUP_KEY, 'null'); }
 // Det sparade mästerskapet som ett Championship, eller null om inget finns eller det är trasigt
 export function loadCupState() {
-  let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(CUP_KEY)); } catch { return null; }
-  if (!raw || typeof raw !== 'object') return null;
+  const raw = loadObject(CUP_KEY, null);
+  if (!raw) return null;
   const cup = CUPS.find((c) => c.id === raw.cup);
   if (!cup || !CARS[raw.carId]) return null;
   if (!Number.isInteger(raw.round) || raw.round < 0 || raw.round >= cup.races.length) return null;

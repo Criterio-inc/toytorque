@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
 import { bumpFrom } from './bump.js';
-import { rng } from './warehouseArt.js';
 import { bankY, addUnderlay } from '../track/track.js';
+import { rng, canvas, toTex, valueNoise, paintNoise, yQuat, box as kitBox, cyl, artCache } from './artKit.js';
+
+const cached = artCache();
+const box = (w, h, d, x, y, z, ry = 0, m = 0) => kitBox(w, h, d, x, y, z, { ry, m });
 
 // ---------------------------------------------------------------------------
 // Procedurell grafik för museet en natt: polerad marmor, lila-svart
@@ -16,13 +19,6 @@ import { bankY, addUnderlay } from '../track/track.js';
 // (Batch), så hela museet blir ett trettiotal ritanrop.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
-
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 
 // --- fysik ------------------------------------------------------------------
 
@@ -46,52 +42,6 @@ function cylCol(world, RAPIER, body, r, h, x, z, y0 = 0) {
 
 // --- canvas ------------------------------------------------------------------
 
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
-}
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-// Sömlöst värdebrus, 0..1
-function valueNoise(w, h, cells, octaves, r) {
-  const out = new Float32Array(w * h);
-  let amp = 1, total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const cx = cells << o, cy = Math.max(1, Math.round((cells << o) * h / w));
-    const lat = new Float32Array(cx * cy);
-    for (let i = 0; i < lat.length; i++) lat[i] = r();
-    for (let y = 0; y < h; y++) {
-      const fy = (y / h) * cy, y0 = Math.floor(fy) % cy, y1 = (y0 + 1) % cy;
-      let ty = fy - Math.floor(fy); ty = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < w; x++) {
-        const fx = (x / w) * cx, x0 = Math.floor(fx) % cx, x1 = (x0 + 1) % cx;
-        let tx = fx - Math.floor(fx); tx = tx * tx * (3 - 2 * tx);
-        const a = lat[y0 * cx + x0] + (lat[y0 * cx + x1] - lat[y0 * cx + x0]) * tx;
-        const b = lat[y1 * cx + x0] + (lat[y1 * cx + x1] - lat[y1 * cx + x0]) * tx;
-        out[y * w + x] += amp * (a + (b - a) * ty);
-      }
-    }
-    total += amp; amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
-}
-function paintNoise(ctx, w, h, [R, G_, B], { cells = 4, oct = 5, amt = 0.2, grain = 6, seed = 1 } = {}) {
-  const r = rng(seed);
-  const n = valueNoise(w, h, cells, oct, r);
-  const img = ctx.createImageData(w, h);
-  for (let i = 0; i < w * h; i++) {
-    const k = 1 - amt / 2 + amt * n[i], g = (r() - 0.5) * grain;
-    img.data[i * 4] = R * k + g; img.data[i * 4 + 1] = G_ * k + g; img.data[i * 4 + 2] = B * k + g; img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
 // Marmorådror: slumpvandringar med omlindning så att texturen blir sömlös
 function veins(ctx, S, r, { n = 14, col = '80,78,74', alpha = 0.35, width = 2.2, steps = 90 } = {}) {
   ctx.lineCap = 'round';
@@ -700,19 +650,6 @@ function place(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {})
   if (rx || ry || rz) geo.applyQuaternion(_q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')));
   geo.translate(x, y, z);
   return geo;
-}
-// Låda med UV i meter (textur per `m` meter)
-function box(w, h, d, x, y, z, ry = 0, m = 0) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (m) {
-    const uv = g.attributes.uv;
-    const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-    for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * faces[f][0] / m, uv.getY(k) * faces[f][1] / m); }
-  }
-  return place(g, { x, y, z, ry });
-}
-function cyl(rt, rb, h, x, y, z, seg = 12, open = false) {
-  return place(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), { x, y: y + h / 2, z });
 }
 // Cylinder mellan två punkter
 function rod(a, b, r0, r1 = r0, seg = 7) {

@@ -2,6 +2,7 @@ import { makeNoise, noiseLoop, glide, clamp } from './synth.js';
 import { Sfx } from './sfx.js';
 import { EngineVoice } from './engine.js';
 import { Music } from './music.js';
+import { loadObject } from '../util/saved.js';
 
 // ---------------------------------------------------------------------------
 // Ljudsystemet. Allt procedurellt via Web Audio. Kopplas på spelet utifrån:
@@ -34,13 +35,9 @@ class AudioSystem {
     this.ctx = null;
     this.vol = { master: 0.8, music: 0.55, sfx: 0.9, muted: false };
     // Det sparade läget tas bara in om det ser rätt ut; annars gäller standard (ett trasigt värde gav annars evig tystnad)
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORE) || '{}');
-      if (raw && typeof raw === 'object') {
-        for (const k of ['master', 'music', 'sfx']) if (Number.isFinite(raw[k])) this.vol[k] = clamp(raw[k]);
-        if (raw.muted === true) this.vol.muted = true;
-      }
-    } catch { /* privat läge eller trasigt värde */ }
+    const raw = loadObject(STORE);
+    for (const k of ['master', 'music', 'sfx']) if (Number.isFinite(raw[k])) this.vol[k] = clamp(raw[k]);
+    if (raw.muted === true) this.vol.muted = true;
     this.wantMusic = null;
     this.lastImpact = 0;
     this.impactVoices = [];

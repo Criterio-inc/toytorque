@@ -21,7 +21,7 @@ Detta är den viktigaste regeln i repot. Spelet får ta intryck av andra spel me
 
 ```bash
 npm run dev     # Vite, http://localhost:5173 (launch.json-namn "toytorque", port 5190)
-npm test        # scripts/sim-test.mjs: körtester utan grafik i Node, cirka 450 st (alla bilar på alla banor, sju minuter)
+npm test        # scripts/sim-test.mjs: körtester utan grafik i Node, cirka 450 st (alla bilar på alla banor, sju minuter på en ledig dator)
 npm test rasket # bara tester för en bil eller bana
 npm run build   # dist/ med base './' (fungerar i undermapp och i Tauri)
 npm run app     # Tauri-bygge, universal Mac-app
@@ -35,14 +35,14 @@ Kör `npm test` och `npm run build` innan du säger att något är klart. Ändri
 - `src/main.js` laddar Rapier, skapar `Game`, menyn och ljudet. Listan `LEVELS` styr banvalet.
 - `src/core/`: `game.js` äger renderare, fysikvärld, nivå, bilar, lopp, kamera och HUD. `physics.js` har fast steg på 120 Hz och kollisionsgrupper. `events.js` är händelsekanalen (`game.events`).
 - `src/vehicle/`: `vehicle.js` är ett raycast-fordon med däckmodell, `carDefs.js` innehåller alla 21 bilar i fem klasser, och `carModel.js`, `carShell.js` och `carParts.js` ritar karosserna i kod.
-- `src/level/`: varje bana är data (`<bana>.js`: rutt, höjder, hopp, genvägar) plus en art-fil (`<tema>Art.js`) som bygger miljön. `levelBuilder.js` bygger fysiken utan scen, så att testerna kan köra banorna i Node.
+- `src/level/`: varje bana är data (`<bana>.js`: rutt, höjder, hopp, genvägar) plus en art-fil (`<tema>Art.js`) som bygger miljön. `levelBuilder.js` bygger fysiken utan scen, så att testerna kan köra banorna i Node. Gemensamma ritverktyg (texturer, lådor, brus, cache) ligger i `artKit.js`; lägg nya hjälpare där, inte i en art-fil.
 - `src/track/track.js`: `buildTrackData` är ren data med `nearest`, `poseAt` och ideallinje. Vägen är en trimesh-collider.
 - `src/race/`: lopp, placering, mästerskap, framsteg, spökbil och repris.
 - `src/ai/pathFollower.js`: datorförarna.
 - `src/weapons/`: vapen, sannolikheter per placering och effekter.
 - `src/audio/`: all musik och alla ljud syntetiseras med Web Audio. Det finns inga ljudfiler.
 - `src/editor/`: banbyggaren. `src/stunt/`: stuntarenan.
-- `src/ui/`: meny, HUD och starteffekter. Loggan är en SVG i `menu.js`.
+- `src/ui/`: meny, HUD och starteffekter. Menyn är delad: `menu.js` (navigering och start), `menuPick.js` (bil- och banval), `menuResults.js`, `menuOptions.js` och `menuParts.js` (texter, kort, sparade inställningar). Loggan är en SVG i `menuParts.js`.
 
 Enheterna är SI och skalan är riktig RC-skala: bilen är ungefär 0,5 m lång och gravitationen är 11 m/s².
 
@@ -50,7 +50,7 @@ Enheterna är SI och skalan är riktig RC-skala: bilen är ungefär 0,5 m lång 
 
 1. Skapa `src/level/<id>.js` med nivådata och vid behov en art-fil.
 2. Lägg till den i `LEVELS` i `src/main.js` och i banlistorna i `scripts/sim-test.mjs`.
-3. Ge den en beskrivning i `menu.js`, musik i `audio/music.js` och en tidsutmaning i `race/progress.js`.
+3. Ge den en beskrivning i `ui/menuParts.js` (BLURB), musik i `audio/music.js` och en tidsutmaning i `race/progress.js`.
 4. Kör `npm test`. Alla bilar ska klara tre varv utan att välta eller fastna.
 
 Lärdomar om banor: ett hopp ska ligga på en rak med fartsträcka och vara linjärt brant ända ut i kanten. Starten ska ligga mitt på en raksträcka. Kurvradier måste vara större än vägbredden, annars korsar kantvallarna banan.

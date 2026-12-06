@@ -10,6 +10,7 @@
 
 import { CARS, CAR_ORDER, CLASSES } from '../vehicle/carDefs.js';
 import { loadStuntProgress } from '../stunt/stunt.js';
+import { loadObject } from '../util/saved.js';
 
 const KEY = 'revolt.progress';
 const CUP_IDS = ['brons', 'silver', 'guld', 'platina'];
@@ -43,10 +44,9 @@ const fresh = () => ({ unlocked: ['brons'], won: [], unlockedCars: [], ttBeaten:
 const ids = (a, ok) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && ok(x)))] : []);
 
 export function loadProgress() {
-  let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* trasig data: börja om */ }
+  const raw = loadObject(KEY, null);
   const p = fresh();
-  if (!raw || typeof raw !== 'object') return p;
+  if (!raw) return p;
   p.won = ids(raw.won, (x) => CUP_IDS.includes(x));
   p.unlocked = ids(raw.unlocked, (x) => CUP_IDS.includes(x));
   if (!p.unlocked.includes('brons')) p.unlocked.unshift('brons');

@@ -36,11 +36,12 @@ function disposeGroup(group, scene) {
     if (o.geometry) live.add(o.geometry);
     for (const m of [].concat(o.material || [])) { live.add(m); for (const k of TEX_KEYS) if (m[k]) live.add(m[k]); }
   });
+  const shared = (r) => !!r?.userData?.shared; // cachat i en art-fil (level/artKit.js): delas mellan banor
   group.traverse((o) => {
-    if (o.geometry && !live.has(o.geometry)) o.geometry.dispose();
+    if (o.geometry && !live.has(o.geometry) && !shared(o.geometry)) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();
     for (const m of [].concat(o.material || [])) {
-      if (live.has(m)) continue;
+      if (live.has(m) || shared(m)) continue;
       for (const k of TEX_KEYS) if (m[k] && !live.has(m[k])) m[k].dispose();
       m.dispose();
     }

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
-import { rng } from './warehouseArt.js';
 import { bankY } from '../track/track.js';
+import { rng, canvas, toTex, yQuat, fixedBody, artCache } from './artKit.js';
+
+const cached = artCache();
 
 // ---------------------------------------------------------------------------
 // Procedurell grafik för kryssningsfartyget: lackat plankdäck, skrov,
@@ -14,11 +16,6 @@ import { bankY } from '../track/track.js';
 // grafiken. Texturer och material cachas på modulnivå.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
 
 // Skrovets mått i meter
 export const SHIP = {
@@ -75,12 +72,6 @@ export function offsetPolyline(pts, d) {
   });
 }
 
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-
-function fixedBody(world, RAPIER) {
-  return world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-}
-
 function box(world, body, RAPIER, hx, hy, hz, x, y, z, rotY = 0, friction = 0.6) {
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(yQuat(rotY))
@@ -98,21 +89,6 @@ function prism(world, body, RAPIER, outline, y0, y1, friction = 1) {
 }
 
 // --- canvas- och geometrihjälp ---------------------------------------------
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 
 const rgb = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 const _c = new THREE.Color();

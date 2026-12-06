@@ -3,9 +3,13 @@ import { bumpFrom } from './bump.js';
 import { crownGeos, leafTufts, leafCardTexture, limb, trunkGeo } from './foliage.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
-import { rng } from './warehouseArt.js';
 import { barrierSegments, barrierCenter, edge3, bankY } from '../track/track.js';
 import { terrainGeometry } from './terrain.js';
+import { rng, canvas, toTex, wrapDraw, valueNoise, paintNoise, box, cyl, beam, fixedBody as kitFixedBody, boxCollider, artCache } from './artKit.js';
+
+const cached = artCache();
+// Fast kropp på den lyfta marken (setHoodGround)
+const fixedBody = (world, RAPIER, x = 0, z = 0, rot = 0) => kitFixedBody(world, RAPIER, x, LIFT, z, rot);
 
 export { rng };
 
@@ -20,13 +24,6 @@ export { rng };
 // fysiken (inget document rörs), utan world bara grafiken.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
-
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 
 // --- kuperad mark ------------------------------------------------------------
 // LIFT lyfter allt som byggs inom lifted() (grafik och kollision) till en höjd,
@@ -51,17 +48,6 @@ function drape(g) {
 }
 const liftedBody = (world, RAPIER) => world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, LIFT, 0));
 
-function fixedBody(world, RAPIER, x = 0, z = 0, rot = 0) {
-  return world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, LIFT, z).setRotation(yQuat(rot)));
-}
-// Låda i kroppens lokala ram (rotY runt egen mittpunkt)
-function boxCollider(world, RAPIER, body, hx, hy, hz, x, y, z, rotY = 0, friction = 0.6) {
-  world.createCollider(
-    RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(yQuat(rotY))
-      .setFriction(friction).setRestitution(0.1).setCollisionGroups(groups(G.WORLD)),
-    body
-  );
-}
 function cylCollider(world, RAPIER, body, r, h, x, z) {
   world.createCollider(
     RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, h / 2, z).setFriction(0.5).setRestitution(0.1).setCollisionGroups(groups(G.WORLD)),
@@ -70,70 +56,6 @@ function cylCollider(world, RAPIER, body, r, h, x, z) {
 }
 
 // --- canvas-hjälp ----------------------------------------------------------
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-// Sömlöst värdebrus (flera oktaver), värden 0..1
-function valueNoise(w, h, baseCells, octaves, r) {
-  const out = new Float32Array(w * h);
-  let amp = 1, total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const cx = baseCells << o, cy = Math.max(1, Math.round((baseCells << o) * h / w));
-    const lat = new Float32Array(cx * cy);
-    for (let i = 0; i < lat.length; i++) lat[i] = r();
-    for (let y = 0; y < h; y++) {
-      const fy = (y / h) * cy, y0 = Math.floor(fy) % cy, y1 = (y0 + 1) % cy;
-      let ty = fy - Math.floor(fy); ty = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < w; x++) {
-        const fx = (x / w) * cx, x0 = Math.floor(fx) % cx, x1 = (x0 + 1) % cx;
-        let tx = fx - Math.floor(fx); tx = tx * tx * (3 - 2 * tx);
-        const a = lat[y0 * cx + x0] + (lat[y0 * cx + x1] - lat[y0 * cx + x0]) * tx;
-        const b = lat[y1 * cx + x0] + (lat[y1 * cx + x1] - lat[y1 * cx + x0]) * tx;
-        out[y * w + x] += amp * (a + (b - a) * ty);
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
-}
-
-function paintNoise(ctx, w, h, [R, G_, B], { cells = 4, oct = 5, amt = 0.22, grain = 6, seed = 1 } = {}) {
-  const r = rng(seed);
-  const n = valueNoise(w, h, cells, oct, r);
-  const img = ctx.createImageData(w, h);
-  const d = img.data;
-  for (let i = 0; i < w * h; i++) {
-    const k = 1 - amt / 2 + amt * n[i];
-    const g = (r() - 0.5) * grain;
-    d[i * 4] = R * k + g;
-    d[i * 4 + 1] = G_ * k + g;
-    d[i * 4 + 2] = B * k + g;
-    d[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-function wrapDraw(w, h, x, y, rad, fn) {
-  for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-    if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > h) continue;
-    fn(x + ox, y + oy);
-  }
-}
 
 // ===========================================================================
 // Texturer
@@ -624,39 +546,8 @@ export class HoodBatch {
 // Geometrihjälp
 // ===========================================================================
 
-// Låda med UV i meter (m meter per texturupprepning)
-function box(w, h, d, x = 0, y = 0, z = 0, { m = 1, swap = false } = {}) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    let u = uv.getX(k) * faces[f][0] / m, v = uv.getY(k) * faces[f][1] / m;
-    if (swap) [u, v] = [v, u];
-    uv.setXY(k, u, v);
-  }
-  g.translate(x, y, z);
-  return g;
-}
-
 // Balk mellan två punkter
 const _bm = new THREE.Matrix4(), _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _bu = new THREE.Vector3();
-function beam(ax, ay, az, bx, by, bz, t = 0.1, t2 = t) {
-  _ba.set(ax, ay, az); _bb.set(bx, by, bz);
-  const len = _ba.distanceTo(_bb);
-  const g = box(t, t2, len, 0, 0, 0, { m: 1, swap: true });
-  const dir = _bb.clone().sub(_ba).normalize();
-  _bu.set(0, 1, 0);
-  if (Math.abs(dir.y) > 0.95) _bu.set(1, 0, 0);
-  _bm.lookAt(_ba, _bb, _bu);
-  g.applyMatrix4(_bm);
-  g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-  return g;
-}
-
-function cyl(rt, rb, h, x, y, z, seg = 12) {
-  return new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y + h / 2, z);
-}
 
 // Plan som vetter mot +z med UV ur en atlasruta
 function cellPlane(w, h, cell) {
@@ -937,7 +828,6 @@ export function addStreetPaint(B, { a, b, from = 0, to = 1, crossAt = [] }) {
 const SIDING = [0xf3e7c4, 0xcfe0ea, 0xf4f1ea, 0xd5e6cf, 0xd9d6cf, 0xe9d3b8, 0xf0d3c6, 0xbcd0dc, 0xe8e2a8];
 const ROOFS = [0x55575c, 0x6b5143, 0x4f5a66, 0x7b4a3c, 0x3f4247, 0x6e665c];
 const ACCENT = [0x2e4a3a, 0x24344f, 0x6a2424, 0x2a2a2a, 0x5a6f7f, 0x8a6b2b];
-export const HOUSE_COLORS = { SIDING, ROOFS, ACCENT };
 
 /**
  * Tvåvåningsvilla med sadeltak. Lokal ram: fronten mot +z, origo mitt i
@@ -1298,15 +1188,6 @@ function picketPiece(B, world, RAPIER, body, col, ax, az, bx, bz) {
 }
 
 /** Låg trädgårdsmur av tegel: {x0, z0, x1, z1, h} */
-export function addGardenWall(B, world, RAPIER, { x0, z0, x1, z1, h = 0.3, t = 0.24 }) {
-  const len = Math.hypot(x1 - x0, z1 - z0), rot = Math.atan2(x1 - x0, z1 - z0);
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (world) boxCollider(world, RAPIER, liftedBody(world, RAPIER), t / 2, h / 2, len / 2, cx, h / 2, cz, rot);
-  if (!B) return;
-  B.add('brick', box(t, h, len, 0, h / 2, 0, { m: 1 }).rotateY(rot).translate(cx, 0, cz), [1, 1, 1]);
-  B.add('concrete', box(t + 0.06, 0.05, len + 0.04, 0, h + 0.025, 0, { m: 1.5 }).rotateY(rot).translate(cx, 0, cz), [0.9, 0.88, 0.84]);
-}
-
 // ===========================================================================
 // Gatumöbler
 // ===========================================================================
@@ -1558,38 +1439,6 @@ export function addFarTrees(B, list) {
     B.add('far', g, c);
     B.add('far', cyl(s * 0.1, s * 0.14, s * 0.6, x, 0, z, 6), [0.36, 0.3, 0.24]);
   }
-}
-
-function cloudTexture() {
-  return cached('cloudTex', () => {
-    const [c, ctx] = canvas(256, 128);
-    const r = rng(501);
-    for (let i = 0; i < 26; i++) {
-      const x = 40 + r() * 176, y = 50 + r() * 40 - Math.abs(x - 128) * 0.15, rad = 18 + r() * 30;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.6, 'rgba(250,250,255,0.5)'); g.addColorStop(1, 'rgba(240,245,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
-    }
-    return toTex(c, { repeat: false });
-  });
-}
-
-export function addClouds(scene, { count = 10, dist = 170, seed = 7 } = {}) {
-  if (!scene) return;
-  const r = rng(seed);
-  const mat = new THREE.MeshBasicMaterial({ map: cloudTexture(), transparent: true, depthWrite: false, fog: false, opacity: 0.9 });
-  const geos = [];
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + r() * 0.4, d = dist * (0.85 + r() * 0.15);
-    const w = 40 + r() * 40;
-    const g = new THREE.PlaneGeometry(w, w * 0.4);
-    g.lookAt(new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)));
-    g.translate(Math.cos(a) * d, 28 + r() * 30, Math.sin(a) * d);
-    geos.push(g);
-  }
-  const m = new THREE.Mesh(mergeGeometries(geos), mat);
-  m.renderOrder = -1;
-  scene.add(m);
 }
 
 // ===========================================================================

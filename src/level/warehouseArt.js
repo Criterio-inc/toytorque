@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
 import { bumpFrom } from './bump.js';
+import { rng, canvas, toTex, wrapDraw, valueNoise, paintNoise, yQuat, boxWorldUV, shadowed, fixedBody, artCache } from './artKit.js';
+
+const cached = artCache();
+export { rng } from './artKit.js'; // äldre importörer
 
 // ---------------------------------------------------------------------------
 // Procedurell grafik för leksakslagret: betonggolv med målade linjer, höga
@@ -13,29 +17,6 @@ import { bumpFrom } from './bump.js';
 // Texturer och material cachas på modulnivå och delas mellan alla anrop.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
-
-// Deterministisk slump (mulberry32)
-export function rng(seed = 1) {
-  let a = (seed * 2654435761) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-
-function fixedBody(world, RAPIER, x = 0, y = 0, z = 0, rotY = 0) {
-  return world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(yQuat(rotY)));
-}
 
 function staticBox(world, RAPIER, hx, hy, hz, x, y, z, rotY = 0, friction = 0.8) {
   const body = fixedBody(world, RAPIER, x, y, z, rotY);
@@ -47,83 +28,6 @@ function staticBox(world, RAPIER, hx, hy, hz, x, y, z, rotY = 0, friction = 0.8)
 }
 
 // --- canvas-hjälp ----------------------------------------------------------
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-// Sömlöst värdebrus (flera oktaver), värden 0..1
-function valueNoise(w, h, baseCells, octaves, r) {
-  const out = new Float32Array(w * h);
-  let amp = 1, total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const cx = baseCells << o, cy = Math.max(1, Math.round((baseCells << o) * h / w));
-    const lat = new Float32Array(cx * cy);
-    for (let i = 0; i < lat.length; i++) lat[i] = r();
-    for (let y = 0; y < h; y++) {
-      const fy = (y / h) * cy, y0 = Math.floor(fy) % cy, y1 = (y0 + 1) % cy;
-      let ty = fy - Math.floor(fy); ty = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < w; x++) {
-        const fx = (x / w) * cx, x0 = Math.floor(fx) % cx, x1 = (x0 + 1) % cx;
-        let tx = fx - Math.floor(fx); tx = tx * tx * (3 - 2 * tx);
-        const a = lat[y0 * cx + x0] + (lat[y0 * cx + x1] - lat[y0 * cx + x0]) * tx;
-        const b = lat[y1 * cx + x0] + (lat[y1 * cx + x1] - lat[y1 * cx + x0]) * tx;
-        out[y * w + x] += amp * (a + (b - a) * ty);
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
-}
-
-// Fyller canvas med färg modulerad av brus + korn
-function paintNoise(ctx, w, h, [R, G_, B], { cells = 4, oct = 5, amt = 0.22, grain = 6, seed = 1 } = {}) {
-  const r = rng(seed);
-  const n = valueNoise(w, h, cells, oct, r);
-  const img = ctx.createImageData(w, h);
-  const d = img.data;
-  for (let i = 0; i < w * h; i++) {
-    const k = 1 - amt / 2 + amt * n[i];
-    const g = (r() - 0.5) * grain;
-    d[i * 4] = R * k + g;
-    d[i * 4 + 1] = G_ * k + g;
-    d[i * 4 + 2] = B * k + g;
-    d[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-// Ritar med omlindning så att texturen förblir sömlös
-function wrapDraw(w, h, x, y, rad, fn) {
-  for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-    if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > h) continue;
-    fn(x + ox, y + oy);
-  }
-}
-
-// Skalar en BoxGeometrys UV så texturen får fast storlek i meter
-function boxWorldUV(geo, w, h, d, metres) {
-  const uv = geo.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    uv.setXY(k, uv.getX(k) * faces[f][0] / metres, uv.getY(k) * faces[f][1] / metres);
-  }
-  return geo;
-}
 
 // Lägger varje BoxGeometry-sida på en egen ruta i en atlas. cells: 6 st [u0,v0,u1,v1]
 function boxAtlasUV(geo, cells) {
@@ -144,12 +48,6 @@ function tint(geo, r, g, b) {
   for (let i = 0; i < n; i++) { col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b; }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geo;
-}
-
-function shadowed(mesh, cast = true) {
-  mesh.castShadow = cast;
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 // ===========================================================================
@@ -592,19 +490,6 @@ function hazardMaterial() {
   });
 }
 
-export function addPillar(scene, world, RAPIER, { x, z, size = 0.8, height } = {}) {
-  if (world) staticBox(world, RAPIER, size / 2, height / 2, size / 2, x, height / 2, z, 0, 0.6);
-  if (!scene) return;
-  const body = new THREE.Mesh(boxWorldUV(new THREE.BoxGeometry(size, height, size), size, height, size, 1.2), concreteMaterial());
-  body.position.set(x, height / 2, z);
-  scene.add(shadowed(body));
-  // Påkörningsskydd: gul-svart band nertill
-  const s2 = size + 0.04, bh = 0.6;
-  const band = new THREE.Mesh(boxWorldUV(new THREE.BoxGeometry(s2, bh, s2), s2, bh, s2, 0.6), hazardMaterial());
-  band.position.set(x, bh / 2, z);
-  scene.add(shadowed(band, false));
-}
-
 // ===========================================================================
 // Kartonger
 // ===========================================================================
@@ -906,49 +791,7 @@ export function addPallet(scene, world, RAPIER, { x, z, y = 0, rotY = 0 } = {}) 
 const BLOCK_COLORS = [['#d63a2f', '#ffe9a8'], ['#2f6fd6', '#fff6d6'], ['#2fa04a', '#fffbe0'], ['#f2b81c', '#7a2a12'], ['#e86a1c', '#fff2c8'], ['#7d43c4', '#ffe6f6'], ['#18a7b5', '#fff8dc'], ['#e04b8d', '#fff4d0']];
 const BLOCK_GLYPHS = ['A', 'B', 'C', '1', '2', '3', 'R', 'V', 'X', 'K', '★', '●', 'Z', '7', 'E', '♥'];
 
-function blockMaterial() {
-  return cached('blockMat', () => {
-    const [c, ctx] = canvas(1024);
-    for (let i = 0; i < 16; i++) {
-      const x = (i % 4) * 256, y = Math.floor(i / 4) * 256;
-      const [bg, fg] = BLOCK_COLORS[i % BLOCK_COLORS.length];
-      ctx.fillStyle = bg; ctx.fillRect(x, y, 256, 256);
-      // Avfasad kant i ljusare trä
-      ctx.strokeStyle = 'rgba(255,240,210,0.55)'; ctx.lineWidth = 14; ctx.strokeRect(x + 7, y + 7, 242, 242);
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 3; ctx.strokeRect(x + 26, y + 26, 204, 204);
-      ctx.fillStyle = fg; ctx.font = '900 170px "Arial Black", Arial, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(BLOCK_GLYPHS[i], x + 128, y + 140);
-    }
-    return new THREE.MeshStandardMaterial({ map: toTex(c, { repeat: false }), roughness: 0.45 });
-  });
-}
-
 /** Stor leksakskloss (statisk som standard; dynamic: true gör den knuffbar). */
-export function addToyBlock(scene, world, RAPIER, { x, z, y = 0, size = 0.5, rotY = 0, seed = 1, dynamic = false, mass = 0.6 } = {}) {
-  const spawn = { x, y: y + size / 2 + (dynamic ? 0.005 : 0), z };
-  let body = null, mesh = null;
-  if (world) {
-    if (dynamic) {
-      body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(spawn.x, spawn.y, spawn.z).setRotation(yQuat(rotY)).setLinearDamping(0.1).setAngularDamping(0.3));
-      world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, size / 2, size / 2).setDensity(0).setMass(mass).setFriction(0.6).setRestitution(0.15).setCollisionGroups(groups(G.PROP)), body);
-    } else body = staticBox(world, RAPIER, size / 2, size / 2, size / 2, spawn.x, spawn.y, spawn.z, rotY, 0.6);
-  }
-  if (scene) {
-    const r = rng(seed * 31 + 5);
-    const cells = [];
-    for (let f = 0; f < 6; f++) {
-      const i = Math.floor(r() * 16);
-      cells.push(cellUV((i % 4) * 256 + 2, Math.floor(i / 4) * 256 + 2, 252, 252));
-    }
-    mesh = new THREE.Mesh(boxAtlasUV(new THREE.BoxGeometry(size, size, size), cells), blockMaterial());
-    mesh.position.set(spawn.x, spawn.y, spawn.z);
-    mesh.rotation.y = rotY;
-    scene.add(shadowed(mesh));
-  }
-  return { body, mesh, kind: 'block', spawn };
-}
-
 function beachBallMaterial() {
   return cached('ballMat', () => {
     const [c, ctx] = canvas(512, 256);
@@ -1216,69 +1059,6 @@ export function addForklift(B, world, RAPIER, { x, z, rot = 0, forkH = 0.08, loa
  * Pallställ som banan kör rakt igenom (en tunnel av hyllor). Banan går från
  * (ax, az) till (bx, bz); clear = halva fria bredden.
  */
-export function addRackTunnel(B, world, RAPIER, { ax, az, bx, bz, clear = 1.95, depth = 1.15, levels = [1.32, 2.55], top = 3.7, seed = 1 } = {}) {
-  const L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az);
-  const cx = (ax + bx) / 2, cz = (az + bz) / 2;
-  const deckY = levels[0];
-  if (world) {
-    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, 0, cz).setRotation(yQuat(rot)));
-    const col = (hx, hy, hz, x, y, z) => world.createCollider(
-      RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.5).setCollisionGroups(groups(G.WORLD)), body);
-    for (const s of [-1, 1]) col(depth / 2 + 0.05, top / 2, L / 2 + 0.05, s * (clear + depth / 2), top / 2, 0);
-    col(clear + 0.05, 0.08, L / 2 + 0.05, 0, deckY + 0.08, 0); // däcket över vägen
-  }
-  if (!B) return;
-  const M = place(cx, 0, cz, rot);
-  const add = (key, g, c) => { g.applyMatrix4(M); B.add(key, g, c); };
-  const blue = [0.12, 0.3, 0.62], orange = [0.93, 0.42, 0.08], grey = [0.5, 0.5, 0.52];
-  const bays = Math.max(2, Math.round(L / 2.75));
-  const frames = [];
-  for (let k = 0; k <= bays; k++) frames.push(-L / 2 + (L * k) / bays);
-  // Stolpar (inre och yttre rad på båda sidor) med fotplattor och stag
-  for (const v of frames) for (const s of [-1, 1]) {
-    for (const u of [clear, clear + depth]) {
-      add('paint', mbox(0.09, top, 0.07, s * u, top / 2, v), blue);
-      add('metal', mbox(0.16, 0.012, 0.14, s * u, 0.006, v), grey);
-    }
-    for (let k = 0; k < 4; k++) {
-      const y0 = 0.25 + (k * (top - 0.4)) / 4, y1 = y0 + (top - 0.4) / 4;
-      const a = new THREE.Vector3(s * clear, k % 2 ? y1 : y0, v), b = new THREE.Vector3(s * (clear + depth), k % 2 ? y0 : y1, v);
-      const g = mbox(0.03, a.distanceTo(b), 0.03);
-      g.applyMatrix4(new THREE.Matrix4().makeRotationZ(-Math.atan2(b.x - a.x, b.y - a.y)));
-      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, v);
-      add('paint', g, blue);
-    }
-  }
-  // Balkar längs hyllorna och tvärs över vägen, däck av spånskiva
-  for (const y of levels) {
-    for (const s of [-1, 1]) for (const u of [clear, clear + depth]) add('paint', mbox(0.05, 0.12, L, s * u, y - 0.06, 0), orange);
-    for (const v of frames) add('paint', mbox(clear * 2, 0.12, 0.05, 0, y - 0.06, v), orange);
-    add('wood', mbox(clear * 2 + depth * 2, 0.03, L, 0, y + 0.015, 0, 1.2), [0.82, 0.7, 0.55]);
-  }
-  // Lastade pallar: i ytterhyllorna på alla plan, över vägen på hyllplanen
-  const r = rng(seed * 101 + 7);
-  for (let b = 0; b < bays; b++) {
-    const v = (frames[b] + frames[b + 1]) / 2;
-    for (const y of [0, ...levels]) {
-      const y0 = y ? y + 0.03 : 0;
-      for (const s of [-1, 1]) {
-        if (r() < 0.15) continue;
-        loadedPalletGeo(B, new THREE.Matrix4().makeTranslation(s * (clear + depth / 2), y0, v).premultiply(M), r, 1 + Math.floor(r() * 2.2), true);
-      }
-      if (!y) continue;
-      for (const s of [-1, 1]) {
-        if (r() < 0.2) continue;
-        loadedPalletGeo(B, new THREE.Matrix4().makeTranslation(s * 0.72, y0, v).premultiply(M), r, 1 + Math.floor(r() * 2.2), false);
-      }
-    }
-  }
-  // Mörker under däcket
-  const shade = new THREE.PlaneGeometry(clear * 2 + 0.4, L + 1.2);
-  shade.rotateX(-Math.PI / 2);
-  shade.translate(0, 0.02, 0);
-  add('shade', shade, [1, 1, 1]);
-}
-
 /** Påkörningsskydd i gult stål längs kantsegment (från edgeSegments). */
 export function addGuardRail(B, segs, { h = 0.34 } = {}) {
   if (!B) return;

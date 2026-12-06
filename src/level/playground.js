@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { G, groups } from '../core/physics.js';
+import { artCache } from './artKit.js';
+
+const cached = artCache();
 
 // ---------------------------------------------------------------------------
 // Saker i terrängen på öppna banor: sådant som finns på platsen på riktigt och
@@ -16,8 +19,6 @@ import { G, groups } from '../core/physics.js';
 // Fungerar utan scen (bara fysik), så att testerna får samma hinder som spelet.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (k, fn) => (cache.has(k) ? cache.get(k) : (cache.set(k, fn()), cache.get(k)));
 
 function plankTexture() {
   return cached('plank', () => {

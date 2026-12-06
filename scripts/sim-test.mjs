@@ -462,6 +462,7 @@ if (!only || only === 'stabilitet') {
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
 const FIELD_LEVELS = [kitchen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt
   const world = createWorld(RAPIER);
@@ -502,8 +503,17 @@ for (const level of FIELD_LEVELS) {
   const done = cars.filter((c) => c.racer.finished).length;
   const times = race.finishOrder.map((r) => r.finishTime);
   const spread = times.length > 1 ? times[times.length - 1] - times[0] : 0;
+  fieldResets += resets; fieldRuns++;
   check(`Fält 8 bilar ${level.name}`, done === 8 && resets <= 10 && upside < 120 * 8,
     `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}, bilsteg upp-och-ner ${upside}`);
+}
+
+// 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet; dit
+// är det en bit (2026-12-06: 29 på tretton banor i hela sviten, 38 när fälttestet körs ensamt,
+// eftersom slumpföljden skiljer; F-116). Summan får inte växa: den som gör
+// datorförarna sämre på en bana ska märka det här, även om banan håller sig under tio.
+if (fieldRuns === FIELD_LEVELS.length) {
+  check('Fält: återsättningar totalt', fieldResets <= 45, `${fieldResets} på ${fieldRuns} banor (spärr 45, mål 0)`);
 }
 
 // 10. Vapenkaos: 8 datorförare med vapen ska fortfarande gå i mål
@@ -1237,7 +1247,7 @@ if (!only || only === 'minne') {
 if (!only) {
   const { TRACKS } = await import('../src/audio/music.js');
   const { CHALLENGE } = await import('../src/race/progress.js');
-  const menuSrc = readFileSync(new URL('../src/ui/menu.js', import.meta.url), 'utf8');
+  const menuSrc = readFileSync(new URL('../src/ui/menuParts.js', import.meta.url), 'utf8');
   const b0 = menuSrc.indexOf('const BLURB = {');
   const blurb = menuSrc.slice(b0, menuSrc.indexOf('\n};', b0));
   const missing = [];

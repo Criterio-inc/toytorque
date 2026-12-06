@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { rng } from './warehouseArt.js';
+import { rng, artCache } from './artKit.js';
+
+const cached = artCache();
 
 // ---------------------------------------------------------------------------
 // Lövverk: mjuka, knöliga kronklumpar och bladtofsar som bryter upp konturen.
@@ -7,8 +9,6 @@ import { rng } from './warehouseArt.js';
 // art-filer för träd och buskar.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (k, fn) => (cache.has(k) ? cache.get(k) : (cache.set(k, fn()), cache.get(k)));
 
 // Klotgeometrin har egna hörn per triangel, vilket ger platta fasetter.
 // Här får hörn på samma plats dela normal så att ytan ser rund ut.

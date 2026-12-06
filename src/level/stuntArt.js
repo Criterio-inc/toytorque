@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { G, groups } from '../core/physics.js';
-import { rng } from './warehouseArt.js';
+import { rng, canvas, toTex, artCache } from './artKit.js';
+
+const cached = artCache();
 
 // ---------------------------------------------------------------------------
 // Byggsats för Stuntarenan. Varje hinder byggs av konvexa skal (punktmoln):
@@ -16,11 +18,6 @@ import { rng } from './warehouseArt.js';
 // Utan scene byggs bara fysiken (testskriptet), utan world bara grafiken.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
 
 // Lokal punkt → världen
 export function toWorld(f, lx, y, lz) {
@@ -413,19 +410,6 @@ function boxUV(g, tile) {
 // ===========================================================================
 // Texturer och material
 // ===========================================================================
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
-}
-function toTex(c) {
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 
 // Målad skatepark-yta: ljus grund med fläckar, repor och däckspår
 function paintTexture() {

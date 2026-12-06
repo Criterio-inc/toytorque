@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
 import { bumpFrom } from './bump.js';
-import { rng } from './warehouseArt.js';
+import { rng, canvas, toTex, yQuat, box, cyl as kitCyl, atlasPlane, artCache } from './artKit.js';
+
+const cached = artCache();
+const cyl = (rt, rb, h, x, y, z, seg = 16) => kitCyl(rt, rb, h, x, y, z, seg);
 
 // ---------------------------------------------------------------------------
 // Procedurell grafik för köket: kakel- och parkettgolv, bänkskåp med lådor,
@@ -14,30 +17,9 @@ import { rng } from './warehouseArt.js';
 // world bara grafiken. Statisk grafik samlas per material och slås ihop.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
 
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 const _c = new THREE.Color();
 const rgb = (hex) => { _c.set(hex); return [_c.r, _c.g, _c.b]; };
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 
 // ===========================================================================
 // Kontext, batch och kolliderare
@@ -95,19 +77,6 @@ const NO_SHADOW = new Set(['lit', 'view', 'glass', 'wall', 'ceiling', 'tile', 'w
 // Geometrihjälp
 // ===========================================================================
 
-// Låda med UV i meter (m = meter per texturvarv)
-function box(w, h, d, x = 0, y = 0, z = 0, m = 1) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    uv.setXY(k, uv.getX(k) * faces[f][0] / m, uv.getY(k) * faces[f][1] / m);
-  }
-  g.translate(x, y, z);
-  return g;
-}
-
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vs = new THREE.Vector3(1, 1, 1);
 
@@ -128,20 +97,8 @@ function rod(ax, ay, az, bx, by, bz, r = 0.01, seg = 6) {
   return g;
 }
 
-function cyl(rt, rb, h, x, y, z, seg = 16) {
-  return new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y + h / 2, z);
-}
-
 function lathe(profile, x, y, z, seg = 20) {
   return new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg).translate(x, y, z);
-}
-
-function atlasPlane(w, h, cell) {
-  const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.attributes.uv;
-  const [u0, v0, u1, v1] = cell;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-  return g;
 }
 
 // Vänd trianglarna (icke-indexerad geometri) så att normalen pekar åt dir
