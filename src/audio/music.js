@@ -7,6 +7,13 @@ import { mtof } from './synth.js';
 // Spår: kick/snare/clap/hat/ohat = 16 tecken ('x' slag, 'g' spökslag).
 // bass: siffra = skalsteg över ackordets grundton, '8' = oktav upp, '.' = paus.
 // prog = ackordens skalsteg (ett per takt). Melodin genereras ur seed.
+//
+// Formen är 32 takter: en A-del och en B-del med annan ackordföljd (progB),
+// annan basgång (bassB) och en egen melodi. Saknas progB eller bassB härleds de
+// ur A-delen. lead väljer melodins instrument: tri, saw, square, organ, bell
+// (klocka), brass (mässing), pluck (knäppt sträng) eller whistle (vissling).
+// På sista varvet (setFinal) går låten sex procent fortare med öppna hihats
+// och dubblad melodi.
 // ---------------------------------------------------------------------------
 
 const SCALES = {
@@ -45,7 +52,7 @@ export const TRACKS = {
     bass: '0..0..1.0..0.6..', arp: 'x...x.x.x...x.x.',
   },
   kryssaren: {
-    bpm: 136, root: 41, scale: 'minor', prog: [0, 5, 2, 6], swing: 0, seed: 31, lead: 'saw',
+    bpm: 136, root: 41, scale: 'minor', prog: [0, 5, 2, 6], swing: 0, seed: 31, lead: 'brass',
     kick: 'x...x...x...x..x', snare: '', clap: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', ohat: '..x...x...x...x.',
     bass: '08080808.8080808', arp: 'xx.xx.xx.xx.xx.x',
   },
@@ -58,6 +65,30 @@ export const TRACKS = {
     bpm: 142, root: 36, scale: 'lydian', prog: [0, 1, 4, 3], swing: 0.1, seed: 47, lead: 'square',
     kick: 'x.....x...x..x..', snare: '....x.......x..g', clap: '....x.......x...', hat: 'x.x.xxx.x.x.xxx.', ohat: '',
     bass: '0.8..0.4.0.8..5.', arp: 'x.xx.xx.x.xx.xx.',
+  },
+  // Villagatan i solsken: dur, lugn fyrtakt och en visslad melodi
+  kvarteret: {
+    bpm: 132, root: 43, scale: 'major', prog: [0, 4, 5, 3], progB: [5, 3, 0, 4], swing: 0.1, seed: 83, lead: 'whistle',
+    kick: 'x...x...x...x...', snare: '....x.......x...', clap: '', hat: 'x.x.x.x.x.x.x.x.', ohat: '..x...x...x...x.',
+    bass: '0...0.4.0...0.2.', bassB: '0.4.8.4.0.4.8.2.', arp: 'x.x.x.x.x.x.x.x.',
+  },
+  // Snabbköpet: studsig bas, klapp på två och fyra, knäppt melodi
+  supermarket: {
+    bpm: 126, root: 41, scale: 'mixo', prog: [0, 3, 4, 3], progB: [3, 4, 0, 6], swing: 0.14, seed: 59, lead: 'pluck',
+    kick: 'x..x..x...x.....', snare: '....x.......x..g', clap: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', ohat: '',
+    bass: '0.8.0.3.4.8.4.3.', bassB: '0..8..0.4..8..3.', arp: 'x..x.x..x..x.x..',
+  },
+  // Museet om natten: långsamt, moll, en klocka med eko
+  museet: {
+    bpm: 112, root: 38, scale: 'minor', prog: [0, 5, 3, 4], progB: [3, 4, 0, 0], swing: 0, seed: 101, lead: 'bell',
+    kick: 'x.......x..x....', snare: '....x.......x...', clap: '', hat: '..x...x...x...x.', ohat: '',
+    bass: '0.....0.3...4...', bassB: '0...8...0...4.3.', arp: 'x...x...x.x.x...',
+  },
+  // Leksaksaffären efter stängning: speldosa i lydisk skala över en rak fyrtakt
+  leksaksaffaren: {
+    bpm: 138, root: 45, scale: 'lydian', prog: [0, 1, 3, 4], progB: [3, 1, 4, 0], swing: 0.08, seed: 137, lead: 'bell', leadOct: 3,
+    kick: 'x...x...x...x...', snare: '', clap: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', ohat: '',
+    bass: '0.8.0.8.4.8.4.8.', bassB: '0.4.8.4.0.4.8.3.', arp: 'xx.xxx.xxx.xxx.x',
   },
 };
 
@@ -95,8 +126,13 @@ export class Music {
     this.id = id;
     this.T = T;
     this.scale = SCALES[T.scale] || SCALES.minor;
-    this.stepDur = 60 / T.bpm / 4;
+    this.final = false;
+    this.baseStep = 60 / T.bpm / 4;
+    this.stepDur = this.baseStep;
     this.delay.delayTime.value = this.stepDur * 3;
+    // B-delen: egen ackordföljd och basgång, eller A-delens med halvorna ombytta och basen baklänges
+    this.progB = T.progB || [...T.prog.slice(T.prog.length >> 1), ...T.prog.slice(0, T.prog.length >> 1)];
+    this.bassB = T.bassB || T.bass.split('').reverse().join('');
     this._makeMelody(T);
     const t = this.ctx.currentTime;
     this.bus = this.ctx.createGain();
@@ -122,6 +158,14 @@ export class Music {
       this.bus = null;
     }
     this.id = null;
+  }
+
+  // Sista varvet: lite fortare, öppna hihats hela tiden och melodin dubblad en oktav upp
+  setFinal(on) {
+    this.final = !!on;
+    if (!this.T) return;
+    this.stepDur = this.baseStep / (this.final ? 1.06 : 1);
+    this.delay.delayTime.setTargetAtTime(this.stepDur * 3, this.ctx.currentTime, 0.2);
   }
 
   // Paus: tona ut och sluta schemalägga; fortsätt där vi var
@@ -176,6 +220,13 @@ export class Music {
       const on = i % 4 === 0 ? r() < 0.75 : r() < 0.35;
       this.melody.push(on ? { deg: [0, 2, 4, 4, 7, 1, 5, 2][Math.floor(r() * 8)], len: r() < 0.3 ? 3 : 1 } : null);
     }
+    // B-delens melodi: glesare, längre toner, börjar högre
+    const rb = rng(T.seed * 7 + 3);
+    this.melodyB = [];
+    for (let i = 0; i < 32; i++) {
+      const on = i % 4 === 0 ? rb() < 0.8 : i % 2 === 0 ? rb() < 0.3 : rb() < 0.12;
+      this.melodyB.push(on ? { deg: [4, 7, 5, 4, 2, 8, 6, 4][Math.floor(rb() * 8)], len: rb() < 0.5 ? 3 : 2 } : null);
+    }
   }
 
   _midi(deg, oct = 0) {
@@ -185,12 +236,15 @@ export class Music {
   }
 
   _playStep(i, t) {
-    const T = this.T, s = i % 16, bar = Math.floor(i / 16), sec = bar % 16;
-    const chord = T.prog[bar % T.prog.length];
+    const T = this.T, s = i % 16, bar = Math.floor(i / 16), sec32 = bar % 32, sec = sec32 % 16;
+    const B = sec32 >= 16; // B-delen: andra halvan av formen
+    const prog = B ? this.progB : T.prog;
+    const chord = prog[bar % prog.length];
     const hit = (pat) => pat && pat[s] !== '.' && pat[s] !== undefined ? pat[s] : null;
     const intro = bar < 2;
     const breakdown = sec === 14;
     const fill = sec === 15 && s >= 8;
+    const hot = this.final;
 
     if (!breakdown) {
       if (hit(T.kick)) this.kick(t);
@@ -198,22 +252,28 @@ export class Music {
       if (!intro && sn) this.snare(t, sn === 'g' ? 0.3 : 1);
       if (!intro && hit(T.clap)) this.clap(t);
       if (hit(T.hat)) this.hat(t, false, s % 4 === 0 ? 1 : 0.6);
-      if (sec >= 8 && hit(T.ohat)) this.hat(t, true, 0.7);
+      // Öppna hihats i A-delens andra halva som förut, och genom hela B-delen och sista varvet
+      const oh = T.ohat || (B || hot ? '..x...x...x...x.' : '');
+      if ((sec >= 8 || B || hot) && hit(oh)) this.hat(t, true, 0.7);
     }
     if (fill) this.snare(t, 0.4 + (s - 8) * 0.08);
 
-    const b = hit(T.bass);
+    const b = hit(B ? this.bassB : T.bass);
     if (b && !breakdown) {
       const deg = b === '8' ? chord + 7 : chord + +b;
       this.bass(t, mtof(this._midi(deg)), this.stepDur * 0.9, s % 4 === 0 ? 1 : 0.75);
     }
-    if (sec >= 2 && hit(T.arp)) {
-      const tones = [0, 2, 4, 7];
+    if ((sec >= 2 || B) && hit(T.arp)) {
+      const tones = B ? [7, 4, 2, 4] : [0, 2, 4, 7];
       this.arp(t, mtof(this._midi(chord + tones[(i >> 0) % 4], 2)), this.stepDur * 0.8);
     }
-    if (sec >= 8 && sec < 16) {
-      const m = this.melody[(bar % 2) * 16 + s];
-      if (m) this.lead(t, mtof(this._midi(chord + m.deg, 2)), this.stepDur * (m.len + 0.5));
+    if (B ? sec >= 2 : sec >= 8) {
+      const m = (B ? this.melodyB : this.melody)[(bar % 2) * 16 + s];
+      if (m) {
+        const f = mtof(this._midi(chord + m.deg, T.leadOct ?? 2)), dur = this.stepDur * (m.len + 0.5);
+        this.lead(t, f, dur);
+        if (hot) this.lead(t, f * 2, dur, 0.4);
+      }
     }
     if (breakdown && s === 0) this.pad(t, chord, this.stepDur * 16);
   }
@@ -322,16 +382,17 @@ export class Music {
     this._osc('square', f, t, dur, lp, g);
   }
 
-  lead(t, f, dur) {
+  lead(t, f, dur, vel = 1) {
     const kind = this.T.lead;
+    if (kind === 'bell' || kind === 'brass' || kind === 'pluck' || kind === 'whistle') return this._lead2(kind, t, f, dur, vel);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.setValueAtTime(kind === 'organ' ? 2000 : 4500, t);
     lp.frequency.exponentialRampToValueAtTime(1200, t + dur);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.07, t + 0.01);
-    g.gain.setValueAtTime(0.07, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.07 * vel, t + 0.01);
+    g.gain.setValueAtTime(0.07 * vel, t + dur * 0.7);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     lp.connect(g);
     g.connect(this.bus);
@@ -344,6 +405,62 @@ export class Music {
       const type = kind === 'tri' ? 'triangle' : kind === 'square' ? 'square' : 'sawtooth';
       this._osc(type, f, t, dur, lp, g).detune.value = -7;
       this._osc(type, f, t, dur, lp).detune.value = 7;
+    }
+  }
+
+  // Melodiinstrument med egen klang (banorna ska gå att känna igen på ljudet)
+  _lead2(kind, t, f, dur, vel) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.connect(this.bus);
+    g.connect(this.send);
+    if (kind === 'bell') {
+      // Klocka: grundton och två ostämda övertoner som klingar ut längre än tonen
+      const ring = Math.max(dur, 0.25) * 2.2;
+      g.gain.exponentialRampToValueAtTime(0.085 * vel, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+      this._osc('sine', f, t, ring, g, g);
+      const g2 = this.ctx.createGain(); g2.gain.value = 0.3; g2.connect(g);
+      this._osc('sine', f * 2.76, t, ring * 0.5, g2);
+      const g3 = this.ctx.createGain(); g3.gain.value = 0.12; g3.connect(g);
+      this._osc('sine', f * 5.4, t, ring * 0.25, g3);
+    } else if (kind === 'brass') {
+      // Mässing: två sågtänder där filtret öppnar sig en bit in i tonen
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.5;
+      lp.frequency.setValueAtTime(500, t);
+      lp.frequency.exponentialRampToValueAtTime(3200, t + 0.07);
+      lp.frequency.exponentialRampToValueAtTime(1400, t + dur);
+      g.gain.exponentialRampToValueAtTime(0.06 * vel, t + 0.04);
+      g.gain.setValueAtTime(0.06 * vel, t + dur * 0.75);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      lp.connect(g);
+      this._osc('sawtooth', f, t, dur, lp, g).detune.value = -5;
+      this._osc('sawtooth', f, t, dur, lp).detune.value = 6;
+    } else if (kind === 'pluck') {
+      // Knäppt sträng: snabbt anslag som dör bort, ljus först och mörk sedan
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(3800, t);
+      lp.frequency.exponentialRampToValueAtTime(700, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.09 * vel, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.8);
+      lp.connect(g);
+      this._osc('triangle', f, t, dur, lp, g);
+      const g2 = this.ctx.createGain(); g2.gain.value = 0.3; g2.connect(lp);
+      this._osc('square', f * 2, t, dur * 0.5, g2);
+    } else {
+      // Vissling: ren ton med vibrato som kommer in efter anslaget
+      g.gain.exponentialRampToValueAtTime(0.075 * vel, t + 0.03);
+      g.gain.setValueAtTime(0.075 * vel, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const o = this._osc('sine', f, t, dur, g, g);
+      const depth = this.ctx.createGain();
+      depth.gain.setValueAtTime(0, t);
+      depth.gain.linearRampToValueAtTime(14, t + Math.min(0.12, dur * 0.4));
+      depth.connect(o.detune);
+      this._osc('sine', 5.5, t, dur, depth);
     }
   }
 

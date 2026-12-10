@@ -53,7 +53,6 @@ const rbv = (deg) => ({ x: RB.x + Math.cos((deg * Math.PI) / 180) * RB.r, z: RB.
 
 export const kvarteret = {
   id: 'kvarteret',
-  music: 'tradgarden', // ingen egen låt än: lånar en som passar i stället för menylåten
   name: 'Kvarteret',
   layout: 3, // kuperad sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
