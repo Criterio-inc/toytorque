@@ -133,13 +133,15 @@ function lawnTexture() {
 
 function gravelTexture() {
   return cached('gravel', () => {
-    const S = 512;
+    // 1024 punkter på 1,2 m: stenarna blir 0,6 till 2 cm, som riktigt gånggrus. Med den gamla
+    // upplösningen var de upp till fem centimeter, en tredjedel av bilens hjul.
+    const S = 1024;
     const [c, ctx] = canvas(S);
     paintNoise(ctx, S, S, [168, 152, 124], { cells: 4, oct: 5, amt: 0.25, grain: 16, seed: 111 });
     const r = rng(112);
     const pal = [[214, 200, 172], [190, 172, 140], [228, 220, 202], [160, 146, 120], [184, 172, 154], [148, 130, 106], [206, 190, 164], [172, 164, 156], [196, 150, 112]];
-    for (let i = 0; i < 3400; i++) {
-      const x = r() * S, y = r() * S, rad = 2.5 + Math.pow(r(), 2) * 8, ry = rad * (0.6 + r() * 0.4), rot = r() * Math.PI;
+    for (let i = 0; i < 15000; i++) {
+      const x = r() * S, y = r() * S, rad = 2.5 + Math.pow(r(), 2) * 6, ry = rad * (0.6 + r() * 0.4), rot = r() * Math.PI;
       const col = jit(r, pal[Math.floor(r() * pal.length)], 22);
       wrapDraw(S, S, x, y, rad + 3, (px, py) => {
         ctx.fillStyle = 'rgba(70,58,40,0.35)';

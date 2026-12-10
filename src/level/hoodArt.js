@@ -436,20 +436,35 @@ function sandTexture() {
 }
 
 // Packad jord och grus (byggplats, tunnel och bakgårdsgång)
-function dirtTexture() {
-  return cached('dirtTex', () => {
-    const S = 256;
+// tracks: hjulspår, för mark man kör på. Jordhögarna har inga, spåren blev ränder över kullen.
+function dirtTexture(tracks = true) {
+  return cached(tracks ? 'dirtTex' : 'dirtTexPlain', () => {
+    // 512 punkter på två till tre meter. Kornen är 0,5 till 2 cm och mjuka i kanten: stora
+    // hårda prickar fick jordhögarna att se ut som målad kartong.
+    const S = 512;
     const [c, ctx] = canvas(S);
-    paintNoise(ctx, S, S, [132, 104, 76], { cells: 3, oct: 5, amt: 0.38, grain: 22, seed: 451 });
+    paintNoise(ctx, S, S, [132, 104, 76], { cells: 5, oct: 6, amt: 0.4, grain: 26, seed: 451 });
     const r = rng(452);
-    for (let i = 0; i < 900; i++) {
-      const x = r() * S, y = r() * S, s = 0.8 + r() * 2.4;
-      ctx.fillStyle = r() < 0.5 ? `rgba(70,55,40,${0.3 + r() * 0.4})` : `rgba(200,180,150,${0.25 + r() * 0.35})`;
+    // Klumpar: mjuka mörka och ljusa fläckar som ger jorden form utan skarpa kanter
+    for (let i = 0; i < 260; i++) {
+      const x = r() * S, y = r() * S, s = 5 + r() * 12, dark = r() < 0.6, a = 0.07 + r() * 0.1;
+      wrapDraw(S, S, x, y, s, (px, py) => {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, s);
+        g.addColorStop(0, dark ? `rgba(62,46,32,${a})` : `rgba(196,170,134,${a})`);
+        g.addColorStop(1, dark ? 'rgba(62,46,32,0)' : 'rgba(196,170,134,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(px - s, py - s, s * 2, s * 2);
+      });
+    }
+    // Småsten och grus
+    for (let i = 0; i < 3200; i++) {
+      const x = r() * S, y = r() * S, s = 0.5 + Math.pow(r(), 2) * 1.4;
+      ctx.fillStyle = r() < 0.55 ? `rgba(70,55,40,${0.14 + r() * 0.2})` : `rgba(206,188,160,${0.14 + r() * 0.22})`;
       wrapDraw(S, S, x, y, s, (px, py) => { ctx.beginPath(); ctx.arc(px, py, s, 0, 7); ctx.fill(); });
     }
     // Hjulspår
-    ctx.strokeStyle = 'rgba(60,45,32,0.18)';
-    for (const x of [70, 96, 170, 196]) { ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(60,45,32,0.16)';
+    if (tracks) for (const x of [140, 192, 340, 392]) { ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke(); }
     return toTex(c);
   });
 }
@@ -496,7 +511,7 @@ const MATERIALS = {
   hedge: () => cached('m.hedge', () => new THREE.MeshStandardMaterial({ map: hedgeTexture(), vertexColors: true, roughness: 0.92 })),
   sand: () => cached('m.sand', () => new THREE.MeshStandardMaterial({ map: sandTexture(), vertexColors: true, roughness: 1 })),
   dirt: () => cached('m.dirt', () => new THREE.MeshStandardMaterial({ map: dirtTexture(), vertexColors: true, roughness: 1, ...decal(-4) })),
-  earth: () => cached('m.earth', () => new THREE.MeshStandardMaterial({ map: dirtTexture(), vertexColors: true, roughness: 1 })),
+  earth: () => cached('m.earth', () => new THREE.MeshStandardMaterial({ map: dirtTexture(false), vertexColors: true, roughness: 1 })),
   stripes: () => cached('m.stripes', () => new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.55 })),
   // Ljuspöl på marken under en lykta (bara på kvällen): läggs ovanpå med additiv blandning
   pool: () => cached('m.pool', () => new THREE.MeshBasicMaterial({ map: poolTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...decal(-12) })),
