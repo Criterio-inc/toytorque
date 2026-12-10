@@ -1,4 +1,3 @@
-import { WEAPONS } from '../weapons/defs.js';
 import * as THREE from 'three';
 import { ordinal } from '../ui/hud.js';
 import { clearSpot } from '../camera/chaseCamera.js';
@@ -40,11 +39,11 @@ function hud2Update(g) {
     document.body.appendChild(el);
   }
   const p2 = g.p2, r = p2.racer, v = p2.vehicle;
-  const w = r.weapon ? `${WEAPONS[r.weapon.id]?.name ?? r.weapon.id}${r.weapon.shots > 1 ? ' ×' + r.weapon.shots : ''}` : r.roulette > 0 ? '…' : '';
+  const w = r.weapon ? `⚡ ${r.weapon.id}${r.weapon.shots > 1 ? ' ×' + r.weapon.shots : ''}` : r.roulette > 0 ? '⚡ …' : '';
   const m = p2.stunt?.meter ?? 0;
-  const turbo = g.bonus ? `<div class="p2turbo">Turbo ${'●'.repeat(Math.floor(m))}${'○'.repeat(3 - Math.floor(m))}</div>` : '';
+  const turbo = g.bonus ? `<div class="p2turbo">TURBO ${'▮'.repeat(Math.floor(m))}${'▯'.repeat(3 - Math.floor(m))}</div>` : '';
   const left = p2.rewindLeft ?? p2.rewind?.uses;
-  const rew = g.rewind && left != null ? `<div class="p2rew${left === 0 ? ' empty' : ''}">Spola ${left}</div>` : '';
+  const rew = g.rewind && left != null ? `<div class="p2rew${left === 0 ? ' empty' : ''}">↶ ${left}</div>` : '';
   // Samma varningar som spelare 1 får: fel håll, och sista varvet en stund
   if (r.lap !== p2.lapSeen) { p2.lapSeen = r.lap; if (r.lap === g.race.laps && !r.finished) p2.finalUntil = performance.now() + 2000; }
   const msg = r.wrongWay && !r.finished ? '<div class="p2msg warn">FEL HÅLL!</div>' : performance.now() < (p2.finalUntil || 0) ? '<div class="p2msg">SISTA VARVET!</div>'

@@ -232,18 +232,3 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-
-================================================================================
-Typsnitten Lilita One och Fredoka
-================================================================================
-
-Gränssnittets typsnitt ligger i mappen fonts/ och är licensierade under
-SIL Open Font License 1.1.
-
-Lilita One: Copyright (c) 2011 Juan Montoreano, with Reserved Font Names
-"Lilita One".
-Fredoka: Copyright 2016 The Fredoka Project Authors
-(https://github.com/hafontia/Fredoka-One).
-
-Hela licenstexten följer med typsnitten: fonts/LilitaOne-OFL.txt och
-fonts/Fredoka-OFL.txt.
