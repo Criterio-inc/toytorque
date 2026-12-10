@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
-// HUD: varv och vapenruta uppe till vänster, tider uppe
-// till höger, placering och bilpanel nere till vänster, varvlampor och km/h
-// nere till höger. Skriver bara till DOM när något ändrats.
+// HUD i tryckt kartong: placering och varv i ett block uppe i mitten med
+// avstånden till grannarna under, tiderna uppe till vänster, kartan uppe till
+// höger, och vapen, fartmätare och turbo på en bit nere i mitten.
+// Skriver bara till DOM när något ändrats.
 // ---------------------------------------------------------------------------
 
 import { drawWeaponIcon } from '../weapons/icons.js';
@@ -9,16 +10,22 @@ import { WEAPONS } from '../weapons/defs.js';
 
 const $ = (id) => document.getElementById(id);
 const WEAPON_IDS = Object.keys(WEAPONS);
-const LIGHTS = ['#e8321f', '#f05a1c', '#f7a21b', '#f2d21a', '#b9e01f', '#55d42a', '#2fc93a'];
+const DIAL_MAX = 80; // km/h vid visarens högra ändläge
+const ARC = 331.6; // bågens längd i mätarens SVG
 
+// Tider skrivs minuter:sekunder,hundradelar (0:21,43). Samma tal jämförs överallt:
+// varvtider, rekord, utmaningstider och resultat.
 export function formatTime(sec) {
   if (sec == null) return null;
-  const ms = Math.floor(sec * 1000);
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  const r = ms % 1000;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(r).padStart(3, '0')}`;
+  const cs = Math.floor(sec * 100 + 1e-6);
+  return `${Math.floor(cs / 6000)}:${String(Math.floor((cs % 6000) / 100)).padStart(2, '0')},${String(cs % 100).padStart(2, '0')}`;
 }
+// Klockor som tickar visar tiondelar: hundradelarna hinner ingen läsa, och rutan skrivs om sex gånger mer sällan
+export function formatClock(sec) {
+  const ds = Math.floor((sec || 0) * 10 + 1e-6);
+  return `${Math.floor(ds / 600)}:${String(Math.floor((ds % 600) / 10)).padStart(2, '0')},${ds % 10}`;
+}
+export const NO_TIME = '–:––,––';
 // Svenska ordningstal: 1:a, 2:a, 3:e, 4:e … 11:e, 12:e, 21:a, 22:a
 export const ordinal = (n) => ((n % 10 === 1 || n % 10 === 2) && n % 100 !== 11 && n % 100 !== 12 ? ':a' : ':e');
 
@@ -30,33 +37,20 @@ export class Hud {
       message: $('message'), finish: $('finish'), finishPos: $('finishPos'), finishTime: $('finishTime'),
       finishBest: $('finishBest'), carName: $('carName'), carClass: $('carClass'), help: $('help'),
       gapA: $('gapA'), gapB: $('gapB'), stuntStars: $('stuntStars'), stuntTime: $('stuntTime'),
+      posOf: $('posOf'), wName: $('wName'), wCount: $('wCount'), myCar: $('myCar'), myClass: $('myClass'),
     };
     this.cache = {};
     this.msgTimer = 0;
 
-    // Varvlamporna i en båge som stiger åt höger, större ju längre ut
-    const speedo = $('speedo');
-    this.dots = LIGHTS.map((color, i) => {
-      const d = document.createElement('div');
-      const t = i / (LIGHTS.length - 1);
-      const size = 2.0 + t * 2.0; // vh
-      const x = 2 + t * 24; // vh från vänster
-      const y = 1.5 + Math.pow(t, 0.75) * 7.5; // vh från botten
-      Object.assign(d.style, { width: `${size}vh`, height: `${size}vh`, left: `${x}vh`, bottom: `${y}vh`, background: color });
-      d.className = 'dot off';
-      speedo.appendChild(d);
-      return d;
-    });
+    this.needle = $('speedNeedle');
+    this.arc = $('speedArc');
     this.helpTimer = 7;
 
-    // Vapenrutan: en canvas för ikonen och ett fält för antal skott
-    const slot = $('weapon');
+    // Vapenetiketten: en canvas för ikonen i den vita rundeln
     this.wCanvas = document.createElement('canvas');
     this.wCanvas.width = this.wCanvas.height = 128;
     this.wCanvas.className = 'icon';
-    this.wCount = document.createElement('div');
-    this.wCount.className = 'count';
-    slot.append(this.wCanvas, this.wCount);
+    $('weapon').querySelector('.ikon').append(this.wCanvas);
     this.wCtx = this.wCanvas.getContext('2d');
     this.rouletteT = 0;
   }
@@ -79,8 +73,11 @@ export class Hud {
     } else key = 'none';
     this.set('weapon', key, () => {
       if (id) drawWeaponIcon(this.wCtx, id, 128); else this.wCtx.clearRect(0, 0, 128, 128);
-      this.wCount.textContent = count;
-      $('weapon').classList.toggle('armed', !!id && racer.roulette <= 0);
+      this.el.wCount.textContent = count;
+      this.el.wName.textContent = racer.roulette > 0 ? '…' : id ? WEAPONS[id]?.name ?? id : 'Inget vapen';
+      const slot = $('weapon');
+      slot.classList.toggle('armed', !!id && racer.roulette <= 0);
+      slot.classList.toggle('tom', !id);
     });
   }
 
@@ -105,7 +102,7 @@ export class Hud {
     if (!list) return;
     const sorted = [...racers].sort((a, b) => a.position - b.position);
     list.innerHTML = sorted.map((r) => {
-      const t = r.finished ? formatTime(r.finishTime) : '--:--:---';
+      const t = r.finished ? formatTime(r.finishTime) : NO_TIME;
       return `<div class="res${r.isPlayer ? ' me' : ''}"><span>${r.position}${ordinal(r.position)}</span><span>${r.name}</span><span class="num">${t}</span></div>`;
     }).join('');
     this._resultsAt = performance.now();
@@ -192,10 +189,11 @@ export class Hud {
   update(dt, { race, racer, vehicle, racers }) {
     const laps = race.laps;
     this.text('lap', `${Math.min(racer.lap, laps)}/${laps}`);
-    this.text('tLast', formatTime(racer.lastLap) ?? '--:--:---');
-    this.text('tBest', formatTime(racer.bestLap) ?? '--:--:---');
-    this.text('tLap', formatTime(racer.started ? racer.lapTime : 0));
-    this.text('tRace', formatTime(race.time));
+    this.text('tLast', formatTime(racer.lastLap) ?? '');
+    this.set('hasLast', racer.lastLap != null, (v) => $('rowLast').classList.toggle('off', !v));
+    this.text('tBest', formatTime(racer.bestLap) ?? NO_TIME);
+    this.text('tLap', formatClock(racer.started ? racer.lapTime : 0));
+    this.text('tRace', formatClock(race.time));
     this.text('posNum', String(racer.position));
     this.text('posSuf', ordinal(racer.position));
     // Avstånd och namn på bilen före och efter
@@ -204,20 +202,31 @@ export class Hud {
     const behind = others.find((r) => r.position === racer.position + 1);
     const gap = (a, b) => Math.max(0, Math.round(a.progress - b.progress));
     const solo = others.length < 2;
-    this.text('gapA', ahead ? `-${ahead.finished ? 0 : gap(ahead, racer)}m` : solo ? '' : '-0m');
-    this.text('carName', ahead ? ahead.name : solo ? vehicle.def.name : '');
-    this.text('gapB', behind ? (racer.finished ? '' : `+${gap(racer, behind)}m`) : solo ? '' : '+0m');
-    this.text('carClass', behind ? behind.name : solo ? vehicle.def.cls : '');
+    this.text('posOf', String(others.length || 1));
+    this.set('solo', solo, (v) => $('topBox').classList.toggle('solo', v));
+    // Lapparna under blocket: ▲ den framför och hur långt bort, ▼ den bakom
+    this.set('hasA', !!ahead && !racer.finished, (v) => $('gapAhead').classList.toggle('off', !v));
+    this.set('hasB', !!behind && !racer.finished, (v) => $('gapBehind').classList.toggle('off', !v));
+    this.text('carName', ahead ? ahead.name : '');
+    this.text('gapA', ahead ? `+${ahead.finished ? 0 : gap(ahead, racer)} m` : '');
+    this.text('carClass', behind ? behind.name : '');
+    this.text('gapB', behind ? `−${gap(racer, behind)} m` : '');
+    this.text('myCar', vehicle.def.name);
+    this.text('myClass', vehicle.def.cls);
 
     this.set('intro', race.state === 'intro', (v) => {
       document.getElementById('hud').classList.toggle('intro', v);
       if (!v) document.getElementById('raceinfo')?.classList.remove('show'); // introt hoppades över
     });
     this._weapon(dt, racer);
-    const mph = vehicle.mph;
-    this.text('mph', String(Math.round(Math.abs(vehicle.speed) * 3.6))); // km/h
-    const lit = Math.round((mph / (vehicle.def.topSpeed / 0.44704)) * this.dots.length);
-    this.set('lit', lit, (n) => this.dots.forEach((d, i) => d.classList.toggle('off', i >= n)));
+    const kmh = Math.abs(vehicle.speed) * 3.6;
+    this.text('mph', String(Math.round(kmh)));
+    // Visaren och bågen följer farten i halva km/h-steg (0 till 80 över 250 grader)
+    this.set('dial', Math.round(Math.min(DIAL_MAX, kmh) * 2), (h) => {
+      const f = h / 2 / DIAL_MAX;
+      this.needle.style.transform = `rotate(${-125 + 250 * f}deg)`;
+      this.arc.setAttribute('stroke-dashoffset', (ARC * (1 - f)).toFixed(1));
+    });
 
     // Nedräkning
     const cd = ''; // nedräkningen visas som 3D-siffror i världen (startFx)

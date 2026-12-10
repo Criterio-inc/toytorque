@@ -198,6 +198,6 @@ export function resetProgress() { saveProgress(fresh()); }
 
 // 21.0 → "00:21:000" (samma format som HUD:en)
 export function fmt(t) {
-  const ms = Math.round(t * 1000);
-  return `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}:${String(ms % 1000).padStart(3, '0')}`;
+  const cs = Math.round(t * 100);
+  return `${Math.floor(cs / 6000)}:${String(Math.floor((cs % 6000) / 100)).padStart(2, '0')},${String(cs % 100).padStart(2, '0')}`;
 }

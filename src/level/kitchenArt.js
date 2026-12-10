@@ -166,8 +166,9 @@ function woodTexture() {
   });
 }
 
-// Köksgolvet: stora klinkers 60 cm, ljusgrå och vita i schack (1,2 m per varv)
-const TILE_REPEAT = 1.2;
+// Köksgolvet: klinkers 30 cm, ljusgrå och vita i schack (0,6 m per varv). Mot en bil på en
+// halvmeter läser ögat av rummets storlek på just plattorna: 60 cm fick bilen att se stor ut.
+const TILE_REPEAT = 0.6;
 function tileFloorTexture() {
   return cached('tileFloor', () => {
     const S = 1024, T = S / 2;
@@ -194,8 +195,8 @@ function tileFloorTexture() {
   });
 }
 
-// Matsalen: ekparkett, stavar 15 x 120 cm i förband (1,2 m per varv)
-const PARQUET_REPEAT = 1.2;
+// Matsalen: ekparkett, stavar 10 x 40 cm i förband (0,8 m per varv)
+const PARQUET_REPEAT = 0.8;
 function parquetTexture() {
   return cached('parquet', () => {
     const S = 1024, rows = 8, H = S / rows;
