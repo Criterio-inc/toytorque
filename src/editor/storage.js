@@ -1,6 +1,7 @@
 import { DX, DZ, curveRot } from './pieces.js';
 import { isDoc } from './convert.js';
 import { storeSafely } from '../race/progress.js';
+import { loadJson } from '../util/saved.js';
 
 // ---------------------------------------------------------------------------
 // Sparade banor (högst 8 i localStorage), export/import som JSON och två
@@ -11,10 +12,8 @@ export const STORE_KEY = 'revolt.tracks';
 export const MAX_SAVED = 8;
 
 export function listSaved() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(STORE_KEY));
-    return Array.isArray(arr) ? arr.filter((t) => t && isDoc(t.doc)) : [];
-  } catch { return []; }
+  const arr = loadJson(STORE_KEY, null);
+  return Array.isArray(arr) ? arr.filter((t) => t && isDoc(t.doc)) : [];
 }
 
 // Sparar under dokumentets namn (samma namn skrivs över). Ger { ok, msg }.

@@ -10,6 +10,7 @@
 
 import { carsInClass } from '../vehicle/carDefs.js';
 import { storeSafely, unlockCar } from './progress.js';
+import { loadObject } from '../util/saved.js';
 
 const KEY = 'revolt.rivals';
 
@@ -36,8 +37,7 @@ export const RIVALS = [
 ];
 
 export function loadRivals() {
-  let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* trasig data: börja om */ }
+  const raw = loadObject(KEY, null);
   const ok = new Set(RIVALS.map((r) => r.id));
   const beaten = Array.isArray(raw?.beaten) ? [...new Set(raw.beaten.filter((x) => typeof x === 'string' && ok.has(x)))] : [];
   return { beaten };

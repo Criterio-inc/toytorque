@@ -74,17 +74,3 @@ export function drawWeaponIcon(ctx, id, size) {
   ctx.restore();
 }
 
-// Pickupens blixt (röd/gul), som textur på ett plan
-export function drawPickupBolt(ctx, size) {
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-  ctx.translate(size / 2, size / 2);
-  ctx.scale(size / 100, size / 100);
-  ctx.beginPath();
-  ctx.moveTo(10, -46); ctx.lineTo(-26, 8); ctx.lineTo(-2, 8); ctx.lineTo(-12, 46); ctx.lineTo(28, -10); ctx.lineTo(4, -10); ctx.closePath();
-  const g = ctx.createLinearGradient(0, -46, 0, 46);
-  g.addColorStop(0, '#ffe14a'); g.addColorStop(1, '#ff3b1f');
-  ctx.fillStyle = g; ctx.fill();
-  ctx.lineWidth = 6; ctx.strokeStyle = '#7a1405'; ctx.stroke();
-  ctx.restore();
-}

@@ -9,7 +9,7 @@ import { CARS, CAR_ORDER } from '../vehicle/carDefs.js';
 import { Race } from '../race/race.js';
 import { Input } from '../input/input.js';
 import { ChaseCamera } from '../camera/chaseCamera.js';
-import { Hud, ordinal } from '../ui/hud.js';
+import { Hud, ordinal, formatTime } from '../ui/hud.js';
 import { AiDriver } from '../ai/pathFollower.js';
 import { buildField } from '../race/field.js';
 import { rivalEntry } from '../race/rivals.js';
@@ -36,11 +36,12 @@ function disposeGroup(group, scene) {
     if (o.geometry) live.add(o.geometry);
     for (const m of [].concat(o.material || [])) { live.add(m); for (const k of TEX_KEYS) if (m[k]) live.add(m[k]); }
   });
+  const shared = (r) => !!r?.userData?.shared; // cachat i en art-fil (level/artKit.js): delas mellan banor
   group.traverse((o) => {
-    if (o.geometry && !live.has(o.geometry)) o.geometry.dispose();
+    if (o.geometry && !live.has(o.geometry) && !shared(o.geometry)) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();
     for (const m of [].concat(o.material || [])) {
-      if (live.has(m)) continue;
+      if (live.has(m) || shared(m)) continue;
       for (const k of TEX_KEYS) if (m[k] && !live.has(m[k])) m[k].dispose();
       m.dispose();
     }
@@ -152,6 +153,7 @@ export class Game {
     if (cfg.opponents != null) this.opponents = cfg.opponents;
     if (cfg.difficulty) this.difficulty = cfg.difficulty;
     this.opts = { mode: cfg.mode || 'race', laps: cfg.laps ?? null, weapons: cfg.weapons ?? true, players: cfg.players || 1, carId2: cfg.carId2 || null, rival: cfg.rival || null, locked: !!cfg.locked };
+    this.introTime = cfg.intro ?? null; // 0 vid omstart av samma bana: svepet är redan sett
     this.paused = false;
     this._buildWorld(cfg.carId || this.carId);
   }
@@ -300,7 +302,8 @@ export class Game {
     if (this.mapMode) this.minimap.setTrack(this.track);
     this.minimap.setVisible(this.mapMode && this.mapOn);
     // Spola tillbaka: spelarnas bilar i lopp och tidskörning (klockan går, så rekorden förblir ärliga)
-    this.rewind = this.mapMode ? new Rewind({ cars: [this.p1, this.p2].filter(Boolean), race: this.race, events: this.events }) : null;
+    // Ingen spolning i tidskörning: den spelades in i spöket (som då åkte baklänges) och gjorde rekorden ojämförbara
+    this.rewind = this.mapMode && mode !== 'timetrial' ? new Rewind({ cars: [this.p1, this.p2].filter(Boolean), race: this.race, events: this.events }) : null;
     this.hud.setRewind?.(this.rewind ? this.p1.rewind.uses : -1);
     this.ghost = mode === 'timetrial' ? new Ghost(this) : null;
     // --- Repris: spela in varje lopp och tidskörning ---
@@ -319,6 +322,7 @@ export class Game {
         stage: info.stage, track: L.name,
         length: `${Math.round(this.track.length)} m`, laps: laps,
         keys: 'WASD eller pilar · Mellanslag skjuter · H visar alla tangenter',
+        ghost: mode === 'timetrial' ? (this.ghost?.bestTime != null ? `ditt bästa varv, ${formatTime(this.ghost.bestTime)}` : 'inget än, ditt bästa varv blir ett spöke att köra mot') : null,
       }, this.race.introLen);
       this.raceInfo = null;
     }
@@ -334,6 +338,7 @@ export class Game {
     this.camera.fov = BASE_FOV; // ny kamera utgår alltid från grund-FOV
     const groundAt = this.track.ground?.heightAt ?? null;
     this.chase = new ChaseCamera(this.camera, this.world, this.RAPIER, groundAt);
+    this.chase.mode = this.cameraMode ?? 0; // kameraläget följer med mellan loppen (menyn sparar det)
     // Spelare 2 får en egen kamera och en egen följekamera (nedre halvan)
     this.camera2 ||= new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 200);
     this.camera2.fov = BASE_FOV;
@@ -477,7 +482,7 @@ export class Game {
     for (const a of acts) {
       if (a === 'reposition') this.reposition(this.p1);
       else if (a === 'flip') this.reposition(this.p1, true); // F: mitt på vägen här, i färdriktningen
-      else if (a === 'camera') this.hud.message(`Kamera: ${this.chase.next()}`, { time: 1 });
+      else if (a === 'camera') { const name = this.chase.next(); this.cameraMode = this.chase.mode; this.events.emit('camera', { mode: this.cameraMode, name }); this.hud.message(`Kamera: ${name}`, { time: 1 }); }
       else if (a === 'restart') this.restart();
       else if (a === 'level') this.nextLevel();
       else if (a === 'fire' && !this.paused) this.weapons.fire(this.p1 || this.cars[this.cars.length - 1]);

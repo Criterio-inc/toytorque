@@ -262,5 +262,3 @@ function buildArena(scene, world, RAPIER) {
   return loose.filter((p) => p && p.body);
 }
 
-export const STUNT_LOOP = { frame: LOOP_F, ...LOOP };
-export const STUNT_TOWER = TOWER;

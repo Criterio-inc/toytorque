@@ -47,5 +47,3 @@ export class Events {
   }
 }
 
-// Tyst kanal för tester och när ingen lyssnar
-export const NULL_EVENTS = { on: () => () => {}, emit: () => {} };

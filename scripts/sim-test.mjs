@@ -462,6 +462,7 @@ if (!only || only === 'stabilitet') {
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
 const FIELD_LEVELS = [kitchen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt
   const world = createWorld(RAPIER);
@@ -502,8 +503,17 @@ for (const level of FIELD_LEVELS) {
   const done = cars.filter((c) => c.racer.finished).length;
   const times = race.finishOrder.map((r) => r.finishTime);
   const spread = times.length > 1 ? times[times.length - 1] - times[0] : 0;
+  fieldResets += resets; fieldRuns++;
   check(`Fält 8 bilar ${level.name}`, done === 8 && resets <= 10 && upside < 120 * 8,
     `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}, bilsteg upp-och-ner ${upside}`);
+}
+
+// 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet; dit
+// är det en bit (2026-12-06: 29 på tretton banor i hela sviten, 38 när fälttestet körs ensamt,
+// eftersom slumpföljden skiljer; F-116). Summan får inte växa: den som gör
+// datorförarna sämre på en bana ska märka det här, även om banan håller sig under tio.
+if (fieldRuns === FIELD_LEVELS.length) {
+  check('Fält: återsättningar totalt', fieldResets <= 45, `${fieldResets} på ${fieldRuns} banor (spärr 45, mål 0)`);
 }
 
 // 10. Vapenkaos: 8 datorförare med vapen ska fortfarande gå i mål
@@ -1193,13 +1203,51 @@ if (!only) {
   delete globalThis.localStorage;
 }
 
+// 12b. Minne: banrekord och sparat mästerskap överlever omladdning, och trasig
+// sparad data faller tillbaka på tomt (kör: npm test minne)
+if (!only || only === 'minne') {
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  const R = await import('../src/race/records.js');
+  const C = await import('../src/race/championship.js');
+  const a = R.recordLap('lagret', 30, 'rasket', 1), b = R.recordLap('lagret', 32, 'nallen', 1), c = R.recordLap('lagret', 28, 'nallen', 1);
+  const kept = R.bestLap('lagret', 1), car = R.loadRecords().lagret.car;
+  const rebuilt = R.recordLap('lagret', 40, 'rasket', 2); // ombyggd bana: gammalt rekord gäller inte
+  const oldLayout = R.bestLap('lagret', 1), newLayout = R.bestLap('lagret', 2);
+  const nope = R.recordLap('kitchen', 0, 'rasket', 1);
+  store['revolt.records'] = '{"lagret":{"lap":"x"},"kitchen":{"lap":-1},"museet":{"lap":20,"layout":"a"},"skejtparken":[1]}';
+  const bad = R.loadRecords();
+  const recOk = a.improved && !b.improved && b.best === 30 && c.improved && kept === 28 && car === 'nallen' && rebuilt.improved && oldLayout == null && newLayout === 40
+    && !nope.improved && Object.keys(bad).join() === 'museet' && bad.museet.layout === 1;
+  // Mästerskap: åtta förare, spelaren tvåa → nästa lopp sparas; femma → ett försök mindre; tre femmor → ute och rensat
+  const field = (pos) => [{ name: 'Du', position: pos, isPlayer: true }, ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => ({ name: n, position: i + 1 + (i + 1 >= pos ? 1 : 0) }))];
+  const cup = new C.Championship(C.CUPS[1], 'rasket');
+  C.saveCupState(cup);
+  const s0 = C.loadCupState();
+  const r1 = cup.record(field(2));
+  const s1 = C.loadCupState();
+  const r2 = cup.record(field(5));
+  const s2 = C.loadCupState();
+  store['revolt.cup'] = '{"cup":"silver","carId":"rasket","round":9,"tries":2}';
+  const badCup = C.loadCupState();
+  store['revolt.cup'] = JSON.stringify({ cup: 'silver', carId: 'rasket', round: 1, tries: 2, points: [['Du', 6], ['A', 10], [3, 'x']] });
+  const resumed = C.loadCupState();
+  resumed.record(field(5)); const r3 = resumed.record(field(6));
+  const gone = C.loadCupState();
+  const cupOk = s0 && s0.round === 0 && s0.tries === 3 && r1 === 'next' && s1.round === 1 && s1.points.get('Du') === 6 && s1.points.get('A') === 10
+    && r2 === 'retry' && s2.tries === 2 && s2.round === 1 && badCup === null && resumed && resumed.points.size === 2 && resumed.cup.id === 'silver'
+    && r3 === 'failed' && gone === null;
+  check('Minne', recOk && cupOk, `rekord ${recOk ? 'sparas, bara bättre varv skriver, ombyggd bana nollar, trasigt faller bort' : 'FEL'}; mästerskap ${cupOk ? 'sparas efter varje lopp, fortsätts med rätt poäng, trasigt ger inget, utslagen rensas' : 'FEL'}`);
+  delete globalThis.localStorage;
+}
+
 // 13. Banregistret: en bana registreras på fem ställen (LEVELS, den här sviten,
 // menyns beskrivning, musiken, utmaningstiden). Fyra banor saknade länge musik
 // utan att något sa till; nu faller testet när ett ställe glöms.
 if (!only) {
   const { TRACKS } = await import('../src/audio/music.js');
   const { CHALLENGE } = await import('../src/race/progress.js');
-  const menuSrc = readFileSync(new URL('../src/ui/menu.js', import.meta.url), 'utf8');
+  const menuSrc = readFileSync(new URL('../src/ui/menuParts.js', import.meta.url), 'utf8');
   const b0 = menuSrc.indexOf('const BLURB = {');
   const blurb = menuSrc.slice(b0, menuSrc.indexOf('\n};', b0));
   const missing = [];

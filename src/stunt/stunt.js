@@ -1,3 +1,4 @@
+import { loadObject } from '../util/saved.js';
 import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------
@@ -16,13 +17,10 @@ import * as THREE from 'three';
 
 export const STUNT_KEY = 'revolt.stunt';
 
+// Stjärnorna är index 0..19; allt annat faller bort
 export function loadStuntProgress() {
-  try {
-    const p = JSON.parse(localStorage.getItem(STUNT_KEY)) || {};
-    return { stars: Array.isArray(p.stars) ? p.stars.filter((i) => Number.isInteger(i)) : [], allStars: !!p.allStars };
-  } catch {
-    return { stars: [], allStars: false };
-  }
+  const p = loadObject(STUNT_KEY);
+  return { stars: Array.isArray(p.stars) ? [...new Set(p.stars.filter((i) => Number.isInteger(i) && i >= 0 && i < 20))] : [], allStars: p.allStars === true };
 }
 
 function saveStuntProgress(p) {

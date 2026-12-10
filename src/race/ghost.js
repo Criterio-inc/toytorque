@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STEP } from '../core/physics.js';
 import { CarModel } from '../vehicle/carModel.js';
 import { touchGhost, storeSafely } from './progress.js';
+import { loadObject } from '../util/saved.js';
 
 // ---------------------------------------------------------------------------
 // Spökbil i tidskörning: spelarens bästa varv spelas upp som en genomskinlig
@@ -115,8 +116,7 @@ function makeFakeVehicle(real) {
 
 // Läs ett sparat spöke; trasig eller okänd data ger null
 function load(key, layout = 1) {
-  let d = null;
-  try { const s = localStorage.getItem(key); d = s ? JSON.parse(s) : null; } catch { return null; }
+  const d = loadObject(key, null);
   const num = (n) => typeof n === 'number' && Number.isFinite(n);
   if (!d || !num(d.time) || d.time <= 0 || !Array.isArray(d.frames) || d.frames.length < 2) return null;
   if (d.rate != null && !(num(d.rate) && d.rate > 0)) return null;

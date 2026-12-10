@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
-import { rng } from './warehouseArt.js';
 import { bankY } from '../track/track.js';
 import { terrainGeometry } from './terrain.js';
+import { rng, canvas, toTex, wrapDraw, valueNoise, paintNoise, box as kitBox, beam, atlasPlane, fixedBody, boxCollider as kitBoxCollider, artCache } from './artKit.js';
+
+const cached = artCache();
+// Spökstadens lådor har två meter per texturupprepning som standard
+const box = (w, h, d, x = 0, y = 0, z = 0, o = {}) => kitBox(w, h, d, x, y, z, { m: 2, ...o });
+const boxCollider = (world, RAPIER, body, hx, hy, hz, x, y, z, friction = 0.7) => kitBoxCollider(world, RAPIER, body, hx, hy, hz, x, y, z, 0, friction);
 
 export { rng };
 
@@ -17,91 +22,8 @@ export { rng };
 // fysiken (inget document rörs), utan world bara grafiken.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
-
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-
-function fixedBody(world, RAPIER, x = 0, y = 0, z = 0, rotY = 0) {
-  return world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(yQuat(rotY)));
-}
-
-// Låda i kroppens lokala ram
-function boxCollider(world, RAPIER, body, hx, hy, hz, x, y, z, friction = 0.7) {
-  world.createCollider(
-    RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(friction).setRestitution(0.1).setCollisionGroups(groups(G.WORLD)),
-    body
-  );
-}
 
 // --- canvas-hjälp ----------------------------------------------------------
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-// Sömlöst värdebrus (flera oktaver), värden 0..1
-function valueNoise(w, h, baseCells, octaves, r) {
-  const out = new Float32Array(w * h);
-  let amp = 1, total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const cx = baseCells << o, cy = Math.max(1, Math.round((baseCells << o) * h / w));
-    const lat = new Float32Array(cx * cy);
-    for (let i = 0; i < lat.length; i++) lat[i] = r();
-    for (let y = 0; y < h; y++) {
-      const fy = (y / h) * cy, y0 = Math.floor(fy) % cy, y1 = (y0 + 1) % cy;
-      let ty = fy - Math.floor(fy); ty = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < w; x++) {
-        const fx = (x / w) * cx, x0 = Math.floor(fx) % cx, x1 = (x0 + 1) % cx;
-        let tx = fx - Math.floor(fx); tx = tx * tx * (3 - 2 * tx);
-        const a = lat[y0 * cx + x0] + (lat[y0 * cx + x1] - lat[y0 * cx + x0]) * tx;
-        const b = lat[y1 * cx + x0] + (lat[y1 * cx + x1] - lat[y1 * cx + x0]) * tx;
-        out[y * w + x] += amp * (a + (b - a) * ty);
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
-}
-
-function paintNoise(ctx, w, h, [R, G_, B], { cells = 4, oct = 5, amt = 0.22, grain = 6, seed = 1, alpha = null } = {}) {
-  const r = rng(seed);
-  const n = valueNoise(w, h, cells, oct, r);
-  const img = ctx.createImageData(w, h);
-  const d = img.data;
-  for (let i = 0; i < w * h; i++) {
-    const k = 1 - amt / 2 + amt * n[i];
-    const g = (r() - 0.5) * grain;
-    d[i * 4] = R * k + g;
-    d[i * 4 + 1] = G_ * k + g;
-    d[i * 4 + 2] = B * k + g;
-    d[i * 4 + 3] = alpha ? alpha(i % w, Math.floor(i / w), n[i]) : 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-function wrapDraw(w, h, x, y, rad, fn) {
-  for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-    if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > h) continue;
-    fn(x + ox, y + oy);
-  }
-}
 
 // Småsten: mörk skugga, sten, ljus topp
 function pebbles(ctx, w, h, r, count, size, palette) {
@@ -123,44 +45,10 @@ function pebbles(ctx, w, h, r, count, size, palette) {
 // Geometrihjälp
 // ===========================================================================
 
-// Låda med UV i meter (metres per texturupprepning). swap byter u och v.
-function box(w, h, d, x = 0, y = 0, z = 0, { m = 2, swap = false } = {}) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    let u = uv.getX(k) * faces[f][0] / m, v = uv.getY(k) * faces[f][1] / m;
-    if (swap) [u, v] = [v, u];
-    uv.setXY(k, u, v);
-  }
-  g.translate(x, y, z);
-  return g;
-}
-
 // Balk mellan två punkter med kvadratiskt tvärsnitt t
 const _bm = new THREE.Matrix4(), _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _bu = new THREE.Vector3();
-function beam(ax, ay, az, bx, by, bz, t = 0.1, t2 = t) {
-  _ba.set(ax, ay, az); _bb.set(bx, by, bz);
-  const len = _ba.distanceTo(_bb);
-  const g = box(t, t2, len, 0, 0, 0, { m: 1, swap: true });
-  const dir = _bb.clone().sub(_ba).normalize();
-  _bu.set(0, 1, 0);
-  if (Math.abs(dir.y) > 0.95) _bu.set(1, 0, 0);
-  _bm.lookAt(_ba, _bb, _bu);
-  g.applyMatrix4(_bm);
-  g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-  return g;
-}
 
 // Plan med UV från en atlasruta [u0, v0, u1, v1]
-function atlasPlane(w, h, cell) {
-  const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.attributes.uv;
-  const [u0, v0, u1, v1] = cell;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-  return g;
-}
 
 // Billigt deterministiskt 3D-brus av sinusvågor (för stenar och berg)
 function sinNoise(seed) {

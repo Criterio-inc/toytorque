@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
-import { rng } from './warehouseArt.js';
 import { bankY } from '../track/track.js';
 import { crownGeos } from './foliage.js';
 import { terrainGeometry } from './terrain.js';
+import { rng, canvas, toTex, wrapDraw, valueNoise, paintNoise, boxWorldUV, shadowed, fixedBody, boxCollider as kitBoxCollider, artCache } from './artKit.js';
+
+const cached = artCache();
+const boxCollider = (world, RAPIER, body, hx, hy, hz, x, y, z, rotY = 0, friction = 0.7) => kitBoxCollider(world, RAPIER, body, hx, hy, hz, x, y, z, rotY, friction);
 
 // ---------------------------------------------------------------------------
 // Procedurell grafik för den botaniska trädgården: gräsmatta, grusgång,
@@ -16,25 +19,9 @@ import { terrainGeometry } from './terrain.js';
 // på modulnivå. Upprepade saker blir InstancedMesh, resten slås ihop per material.
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
 
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 const UP = new THREE.Vector3(0, 1, 0);
 
-function fixedBody(world, RAPIER) {
-  return world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-}
-function boxCollider(world, RAPIER, body, hx, hy, hz, x, y, z, rotY = 0, friction = 0.7) {
-  world.createCollider(
-    RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(yQuat(rotY))
-      .setFriction(friction).setRestitution(0.1).setCollisionGroups(groups(G.WORLD)),
-    body
-  );
-}
 function cylCollider(world, RAPIER, body, r, h, x, y0, z) {
   world.createCollider(
     RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y0 + h / 2, z)
@@ -44,70 +31,6 @@ function cylCollider(world, RAPIER, body, r, h, x, y0, z) {
 }
 
 // --- canvas-hjälp ----------------------------------------------------------
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-// Sömlöst värdebrus (flera oktaver), värden 0..1
-function valueNoise(w, h, baseCells, octaves, r) {
-  const out = new Float32Array(w * h);
-  let amp = 1, total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const cx = baseCells << o, cy = Math.max(1, Math.round((baseCells << o) * h / w));
-    const lat = new Float32Array(cx * cy);
-    for (let i = 0; i < lat.length; i++) lat[i] = r();
-    for (let y = 0; y < h; y++) {
-      const fy = (y / h) * cy, y0 = Math.floor(fy) % cy, y1 = (y0 + 1) % cy;
-      let ty = fy - Math.floor(fy); ty = ty * ty * (3 - 2 * ty);
-      for (let x = 0; x < w; x++) {
-        const fx = (x / w) * cx, x0 = Math.floor(fx) % cx, x1 = (x0 + 1) % cx;
-        let tx = fx - Math.floor(fx); tx = tx * tx * (3 - 2 * tx);
-        const a = lat[y0 * cx + x0] + (lat[y0 * cx + x1] - lat[y0 * cx + x0]) * tx;
-        const b = lat[y1 * cx + x0] + (lat[y1 * cx + x1] - lat[y1 * cx + x0]) * tx;
-        out[y * w + x] += amp * (a + (b - a) * ty);
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= total;
-  return out;
-}
-
-function paintNoise(ctx, w, h, [R, G_, B], { cells = 4, oct = 5, amt = 0.22, grain = 6, seed = 1 } = {}) {
-  const r = rng(seed);
-  const n = valueNoise(w, h, cells, oct, r);
-  const img = ctx.createImageData(w, h);
-  const d = img.data;
-  for (let i = 0; i < w * h; i++) {
-    const k = 1 - amt / 2 + amt * n[i];
-    const g = (r() - 0.5) * grain;
-    d[i * 4] = R * k + g;
-    d[i * 4 + 1] = G_ * k + g;
-    d[i * 4 + 2] = B * k + g;
-    d[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-function wrapDraw(w, h, x, y, rad, fn) {
-  for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-    if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > h) continue;
-    fn(x + ox, y + oy);
-  }
-}
 
 const jit = (r, c, a) => c.map((v) => Math.max(0, Math.min(255, Math.round(v + (r() - 0.5) * a))));
 const rgba = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`;
@@ -145,16 +68,6 @@ function planarUV(geo, metres, ox = 0, oz = 0) {
   return geo;
 }
 
-function boxWorldUV(geo, w, h, d, metres) {
-  const uv = geo.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    uv.setXY(k, uv.getX(k) * faces[f][0] / metres, uv.getY(k) * faces[f][1] / metres);
-  }
-  return geo;
-}
-
 // Låda (bjälke) mellan två punkter
 const _bm = new THREE.Matrix4(), _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
 function beam(a, b, w, h) {
@@ -166,12 +79,6 @@ function beam(a, b, w, h) {
   const g = new THREE.BoxGeometry(w, h, len);
   _bm.makeBasis(_bx, _by, _bz).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return g.applyMatrix4(_bm);
-}
-
-function shadowed(mesh, cast = true) {
-  mesh.castShadow = cast;
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 // ===========================================================================
@@ -1347,45 +1254,8 @@ export function addPergola(scene, world, RAPIER, { ax, az, bx, bz, clear = 2.6, 
 const mul3 = (c, k) => c.map((v) => v * k);
 
 /** Plankor som klär en hoppramp (vägpunkter i0..i1 längs genvägen). */
-export function addPlankKicker(scene, path, i0, i1) {
-  if (!scene) return;
-  const { pts, roadHalf } = path;
-  const geos = [];
-  for (let i = i0; i < i1; i++) {
-    const p = pts[i], q = pts[i + 1];
-    const a = V3(p.x, p.y + 0.016, p.z), b = V3(q.x, q.y + 0.016, q.z);
-    const tone = 0.85 + ((i * 7) % 5) * 0.04;
-    geos.push(tintGeo(beam(a, b, roadHalf * 2 * 0.98, 0.03), [tone, tone * 0.96, tone * 0.9]));
-  }
-  // Klossar under plankornas höga ände
-  const e = pts[i1], d = pts[i1 - 1];
-  const ang = Math.atan2(e.x - d.x, e.z - d.z);
-  for (const s of [-1, 1]) {
-    const g = new THREE.BoxGeometry(0.14, e.y, 0.14).translate(s * (roadHalf - 0.12), e.y / 2, -0.1).rotateY(ang).translate(e.x, 0, e.z);
-    geos.push(tintGeo(g, [0.7, 0.6, 0.5]));
-  }
-  scene.add(shadowed(new THREE.Mesh(mergeAll(geos, ['position', 'normal', 'uv', 'color']), woodVMaterial())));
-}
 
 /** Liten rabatt utan kolliderare (jordyta med stenkant), t.ex. under ett hopp. */
-export function addFlowerBed(scene, { x, z, w, d, rotY = 0, flowers }) {
-  if (!scene) return;
-  const m = new THREE.Matrix4().makeRotationY(rotY).setPosition(x, 0, z);
-  const soil = planarUV(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0.07, 0).applyMatrix4(m), 1.2);
-  scene.add(shadowed(new THREE.Mesh(soil, soilMaterial()), false));
-  const stones = [];
-  const t = 0.14;
-  for (const [bw, bd, bx, bz] of [[w + t, t, 0, -d / 2], [w + t, t, 0, d / 2], [t, d, -w / 2, 0], [t, d, w / 2, 0]]) {
-    stones.push(boxWorldUV(new THREE.BoxGeometry(bw, 0.1, bd), bw, 0.1, bd, 0.8).translate(bx, 0.05, bz).applyMatrix4(m));
-  }
-  scene.add(shadowed(new THREE.Mesh(mergeAll(stones), stoneMaterial())));
-  const r = rng(Math.round(x * 13 + z * 7));
-  for (let u = -w / 2 + 0.25; u < w / 2 - 0.1; u += 0.38) for (let v = -d / 2 + 0.25; v < d / 2 - 0.1; v += 0.38) {
-    const p = V3(u + (r() - 0.5) * 0.15, 0.07, v + (r() - 0.5) * 0.15).applyMatrix4(m);
-    flowers.push({ x: p.x, z: p.z, y: 0.07, s: 0.7 + r() * 0.3 });
-  }
-}
-
 /**
  * Trädgårdsredskap vid starten: skottkärra med jord, vattenkanna och säckar.
  * Allt i lokal ram (x, z, rot), kärran längs lokal +z.
@@ -1436,22 +1306,6 @@ export function addGardenTools(scene, world, RAPIER, { x, z, rot = 0 }) {
 }
 
 /** Trampstenar i gräset längs en genvägs glapp (bara grafik). */
-export function addSteppingStones(scene, path, ranges) {
-  if (!scene) return;
-  const geos = [];
-  const r = rng(77);
-  for (const [i0, i1] of ranges) {
-    for (let i = i0, k = 0; i <= i1; i += 2, k++) {
-      const p = path.poseAt(i, (k % 2 ? 1 : -1) * path.roadHalf * 0.35 + (r() - 0.5) * 0.15);
-      const rad = 0.32 + r() * 0.08;
-      geos.push(new THREE.CylinderGeometry(rad, rad * 1.04, 0.05, 10).scale(1, 1, 0.8 + r() * 0.3).rotateY(r() * 3).translate(p.x, 0.02, p.z));
-    }
-  }
-  if (!geos.length) return;
-  const g = mergeAll(geos);
-  planarUV(g, 1.2);
-  scene.add(shadowed(new THREE.Mesh(g, stoneMaterial()), false));
-}
 
 // För delar som bygger vidare på trädgårdens material (stenbron)
 export { stoneMaterial, shadowed, boxCollider, fixedBody, mergeAll };

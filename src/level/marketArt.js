@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, groups } from '../core/physics.js';
 import { bumpFrom } from './bump.js';
-import { rng } from './warehouseArt.js';
+import { rng, canvas, toTex, yQuat, box, atlasPlane, artCache } from './artKit.js';
+
+const cached = artCache();
 
 export { rng };
 
@@ -17,28 +19,6 @@ export { rng };
 // ihop vid flush; varor och frukt ritas som InstancedMesh (en per form).
 // ---------------------------------------------------------------------------
 
-const cache = new Map();
-const cached = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make());
-  return cache.get(key);
-};
-
-const yQuat = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-
-function canvas(w, h = w) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')];
-}
-
-function toTex(c, { repeat = true, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 
 // Text som krymps på bredden om den inte får plats
 function fitText(ctx, text, x, y, maxW, size, color, weight = '900', family = '"Arial Black", Arial, sans-serif') {
@@ -127,19 +107,6 @@ export const rgb = (hex) => { _c.set(hex); return [_c.r, _c.g, _c.b]; };
 // Geometrihjälp
 // ===========================================================================
 
-// Låda med UV i meter
-function box(w, h, d, x = 0, y = 0, z = 0, m = 1) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
-    const k = f * 4 + i;
-    uv.setXY(k, uv.getX(k) * faces[f][0] / m, uv.getY(k) * faces[f][1] / m);
-  }
-  g.translate(x, y, z);
-  return g;
-}
-
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vs = new THREE.Vector3(1, 1, 1);
 
@@ -158,14 +125,6 @@ function rod(ax, ay, az, bx, by, bz, r = 0.006, seg = 5) {
   _q.setFromUnitVectors(_up, _vb);
   _va.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
   g.applyMatrix4(_m4.compose(_va, _q, _vs));
-  return g;
-}
-
-function atlasPlane(w, h, cell) {
-  const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.attributes.uv;
-  const [u0, v0, u1, v1] = cell;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
   return g;
 }
 
@@ -1242,7 +1201,6 @@ const FRUIT = {
   cabbage: { r: 0.08, s: [1, 0.92, 1], c: [0x8bc34a, 0xaed581, 0x9ccc65] },
   bread: { r: 0.06, s: [2.0, 0.85, 1.05], c: [0xc68642, 0xb5733a, 0xd39a55] },
 };
-export const FRUIT_KINDS = Object.keys(FRUIT);
 const FRUIT_CARD = { apple: 'ÄPPLEN', green: 'ÄPPLEN', orange: 'APELSINER', lemon: 'CITRONER', tomato: 'TOMATER', lime: 'LIME', potato: 'POTATIS', melon: 'MELON', cabbage: 'VITKÅL', bread: 'BRÖD' };
 
 function addFruit(C, kind, x, y, z, r) {
