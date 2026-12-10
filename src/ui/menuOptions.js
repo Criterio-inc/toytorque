@@ -1,8 +1,7 @@
-import { CARS, CAR_ORDER } from '../vehicle/carDefs.js';
-import { CUPS, saveCupState, clearCupState } from '../race/championship.js';
+import { saveCupState, clearCupState } from '../race/championship.js';
 import { resetRecords } from '../race/records.js';
-import { progressSummary, setDevAll, resetProgress, CHALLENGE, fmt as fmtChallenge } from '../race/progress.js';
-import { CLASSES, DEV_MODE, DIFF, GFX, ASSIST, assistOf, table, saveSettings } from './menuParts.js';
+import { progressSummary, setDevAll, resetProgress } from '../race/progress.js';
+import { DEV_MODE, DIFF, GFX, ASSIST, assistOf, saveSettings, difficultyLabel } from './menuParts.js';
 
 // ---------------------------------------------------------------------------
 // Inställningar, framsteg, Om spelet, bekräftelsefrågan och pausen. Varje
@@ -14,7 +13,7 @@ export function optionsScreen(menu) {
   const cyc = (arr, v, d) => arr[(arr.indexOf(v) + d + arr.length) % arr.length];
   const vol = () => menu.game.audio?.getVolume?.() || null;
   const items = [
-    { get label() { return `Svårighet: ${DIFF.find((d) => d[0] === s.difficulty)[1]}`; }, left: () => { s.difficulty = cyc(DIFF.map((d) => d[0]), s.difficulty, -1); }, right: () => { s.difficulty = cyc(DIFF.map((d) => d[0]), s.difficulty, 1); } },
+    { get label() { return `Svårighet: ${difficultyLabel(s)}`; }, left: () => { s.difficulty = cyc(DIFF.map((d) => d[0]), s.difficulty, -1); }, right: () => { s.difficulty = cyc(DIFF.map((d) => d[0]), s.difficulty, 1); } },
     { get label() { return `Körhjälp: ${(ASSIST.find((a) => a[0] === s.assist) || ASSIST[1])[1]}`; }, left: () => { s.assist = cyc(ASSIST.map((a) => a[0]), s.assist, -1); menu.game.setAssist(assistOf(s.assist)); }, right: () => { s.assist = cyc(ASSIST.map((a) => a[0]), s.assist, 1); menu.game.setAssist(assistOf(s.assist)); } },
     { get label() { return `Varv: ${s.laps}`; }, left: () => { s.laps = Math.max(1, s.laps - 1); }, right: () => { s.laps = Math.min(9, s.laps + 1); } },
     { get label() { return `Motståndare: ${s.opponents}`; }, left: () => { s.opponents = Math.max(0, s.opponents - 1); }, right: () => { s.opponents = Math.min(7, s.opponents + 1); } },
@@ -32,7 +31,12 @@ export function optionsScreen(menu) {
       });
     }
   }
-  items.push({ label: 'Framsteg', select: () => menu.go(menu.progressScreen()) });
+  // Framstegen visas i garaget (ui/garageWall.js); här finns bara nollställningen
+  if (DEV_MODE) {
+    const toggle = () => setDevAll(!progressSummary().devAll);
+    items.push({ get label() { return `Utvecklarläge, lås upp allt: ${progressSummary().devAll ? 'På' : 'Av'}`; }, left: toggle, right: toggle });
+  }
+  items.push({ label: 'Nollställ framsteg', select: () => menu.go(menu.confirmScreen('Nollställ?', 'Cuper, bilar, tidsutmaningar, banrekord och ett pågående mästerskap börjar om från början. Spökbilar och stuntstjärnor finns kvar.', () => { resetProgress(); resetRecords(); clearCupState(); menu.back(); })) });
   items.push({ label: 'Om spelet', select: () => menu.go(menu.aboutScreen()) });
   items.push({ label: 'Klar', select: () => menu.back() });
   for (const it of items) for (const f of ['left', 'right']) if (it[f]) { const fn = it[f]; it[f] = () => { fn(); saveSettings(s); }; }
@@ -60,35 +64,6 @@ export function pauseScreen(menu) {
     onBack: () => menu.hide(),
     onStart: () => menu.hide(),
     hint: 'Esc fortsätt',
-  };
-}
-
-// --- Framsteg: cuper, bilar, tidsutmaningar; utvecklarläge och nollställning ---
-export function progressScreen(menu) {
-  const sum = () => progressSummary();
-  const toggle = () => setDevAll(!sum().devAll);
-  return {
-    title: 'Framsteg',
-    get sub() { const p = sum(); return `${p.carsUnlocked}/${p.carsTotal} bilar · ${p.cupsWon}/${p.cupsTotal} cuper`; },
-    items: [
-      ...(DEV_MODE ? [{ get label() { return `Utvecklarläge, lås upp allt: ${sum().devAll ? 'På' : 'Av'}`; }, select: () => { toggle(); menu.render(); }, left: toggle, right: toggle }] : []),
-      { label: 'Nollställ framsteg', select: () => menu.go(menu.confirmScreen('Nollställ?', 'Cuper, bilar, tidsutmaningar, banrekord och ett pågående mästerskap börjar om från början. Spökbilar och stuntstjärnor finns kvar.', () => { resetProgress(); resetRecords(); clearCupState(); menu.back(); })) },
-      { label: 'Tillbaka', select: () => menu.back() },
-    ],
-    side: () => {
-      const p = sum();
-      const cups = CUPS.map((c) => `${p.won.includes(c.id) ? '★' : '☆'} ${c.name}`).join(' · ');
-      const cls = CLASSES.map((k) => {
-        const all = CAR_ORDER.filter((id) => CARS[id].cls === k);
-        return `${k} <b>${all.filter((id) => p.cars.includes(id)).length}/${all.length}</b>`;
-      }).join(' · ');
-      const tt = Object.entries(CHALLENGE).map(([id, t]) => [p.ttLevels.includes(id) ? '★' : '☆', menu._levelName(id), fmtChallenge(t), p.ttLevels.includes(id)]);
-      return `<div class="card"><h3>Cuper ${p.cupsWon}/${p.cupsTotal}</h3><p>${cups}</p>
-        <h3>Bilar ${p.carsUnlocked}/${p.carsTotal}</h3><p>${cls}</p>
-        <h3>Tidsutmaningar ${p.ttBeaten}/${p.ttTotal}</h3>${table(tt)}
-        <p class="meta">Vinn ett mästerskapslopp så låses en bil i klassen över din upp.</p></div>`;
-    },
-    hint: '↑↓ välj · Enter · Esc tillbaka',
   };
 }
 

@@ -33,6 +33,7 @@ export class AiDriver {
     this.stuckTime = 0;
     this.reverseTime = 0;
     this.avoid = 0; // aktuell sidoförskjutning för att väja (m)
+    this.recover = 0; // sekunder kvar av "tillbaka till vägen" efter att ha suttit fast
     this.catchup = 0;
     this.sc = null; // aktiv genväg
     this.scIndex = -1;
@@ -113,17 +114,34 @@ export class AiDriver {
     // Siktpunkt längre fram ju fortare vi kör
     const PN = P.N;
     const step = (i) => (P === T ? (i + PN) % PN : Math.min(PN - 2, i));
-    const ahead = step(near.index + Math.round((this.lookahead + speed * 0.12) / T.spacing));
+    // Efter att ha suttit fast bredvid vägen: sikta på vägens mitt strax framför, i låg fart.
+    // Med den vanliga siktpunkten långt fram pekar nosen nästan rakt fram, och bilen körde
+    // in i samma pelare eller häck igen tills loppet satte tillbaka den.
+    if (this.recover > 0) this.recover -= dt;
+    const recovering = this.recover > 0 && P === T && Math.abs(near.lateral) > T.roadHalf * 0.5;
+    const ahead = step(near.index + Math.round((recovering ? 1.5 : this.lookahead + speed * 0.12) / T.spacing));
     const base = this.useLine && P === T ? T.line[ahead] : 0;
-    let lat = Math.max(-limit, Math.min(limit, base + (P === T ? this.lane : 0) + this.avoid));
+    let lat = recovering ? 0 : Math.max(-limit, Math.min(limit, base + (P === T ? this.lane : 0) + this.avoid));
     // Öppna banor: har bilen hamnat i terrängen bredvid en ramp eller puckel går det inte
     // att köra rakt in på linjen, vägkanten är en vägg där. Kör då bredvid vägen tills
     // den ligger i marknivå igen, och sväng in först där.
     if (T.freeRoam && P === T && Math.abs(near.lateral) > T.roadHalf) {
-      let raised = false;
+      let raised = false, raisedHere = false;
+      const side = Math.sign(near.lateral), beside = T.roadHalf + 0.9;
       // Redan en kant på några centimeter stoppar en leksaksbil. Bilens mitt ligger ungefär en decimeter över marken.
-      for (let k = -3; k < 16 && !raised; k++) raised = T.pts[(near.index + k + N) % N].y > p.y - 0.1 + 0.04;
-      if (raised) lat = Math.sign(near.lateral) * (T.roadHalf + 0.9);
+      // På banor med terräng jämförs vägen med marken bredvid den, punkt för punkt. Att jämföra med bilens
+      // egen höjd räcker inte där: i en uppförsbacke är vägen framför alltid högre än bilen, och då körde
+      // datorföraren med flit bredvid vägen genom hela backen, rakt in i brofästen och häckar.
+      for (let k = -3; k < 16; k++) {
+        const i = (near.index + k + N) % N;
+        let up;
+        if (T.ground) { const q = T.poseAt(i, side * beside); up = T.pts[i].y > T.ground.heightAt(q.x, q.z) + 0.04; }
+        else up = T.pts[i].y > p.y - 0.1 + 0.04;
+        if (up) { raised = true; if (k <= 3) raisedHere = true; }
+      }
+      // Har bilen suttit fast här och vägen bredvid ligger i marknivå svänger den in direkt (innan
+      // rampen längre fram börjar). Ligger vägen högt även här tar den en vidare båge runt hindret.
+      if (raised && !(recovering && !raisedHere)) lat = side * (beside + (recovering ? 1.0 : 0));
     }
     const tp = P.poseAt(ahead, lat);
     const r = vehicle.body.rotation();
@@ -144,6 +162,7 @@ export class AiDriver {
     const rubber = 1 + Math.max(-0.06, Math.min(0.06, this.catchup * 0.06));
     let vTarget = Math.min(vehicle.def.topSpeed * vehicle.mods.topMul, P.lineSpeed[look] * gripScale * driveScale * this.skill * rubber);
     vTarget = Math.min(vTarget, followSpeed, scBrake * gripScale * this.skill);
+    if (recovering) vTarget = Math.min(vTarget, 4);
 
     let throttle = 1;
     if (speed > vTarget + 0.8) throttle = -1;
@@ -167,12 +186,12 @@ export class AiDriver {
     // smal väg och slutar med nosen i vallen.
     if (Math.abs(angle) > 2 && Math.abs(vehicle.speed) < 2.5) { this.stuckTime = 0; this.reverseTime = 2.0; return { throttle: -1, steer: -steer }; }
     this.stuckTime = throttle > 0 && Math.abs(vehicle.speed) < 0.3 ? this.stuckTime + dt : 0;
-    if (this.stuckTime > 0.8) { this.stuckTime = 0; this.reverseTime = 2.0; }
+    if (this.stuckTime > 0.8) { this.stuckTime = 0; this.reverseTime = 2.0; this.recover = 5; }
     return { throttle, steer };
   }
 
   // Efter respawn: börja om sökningen
-  reset() { this.index = -1; this.avoid = 0; this.stuckTime = 0; this.reverseTime = 0; this.sc = null; this.scIndex = -1; }
+  reset() { this.index = -1; this.avoid = 0; this.stuckTime = 0; this.reverseTime = 0; this.recover = 0; this.sc = null; this.scIndex = -1; }
 }
 
 // Äldre namn som testskriptet använder

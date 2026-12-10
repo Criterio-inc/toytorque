@@ -66,7 +66,6 @@ const SHORTCUT = {
 
 export const leksaksaffaren = {
   id: 'leksaksaffaren',
-  music: 'spokstaden', // ingen egen låt än: lånar en som passar i stället för menylåten
   name: 'Leksaksaffären',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,

@@ -254,6 +254,33 @@ export class Sfx {
     P.tone(v, t, { f: 300, f1: 1200, dur: 0.45, a: 0.2, vol: 0.2 });
   }
 
+  // Stunt: tre snabba toner uppåt, ett eget ljud (lånade förut vapnets "laddad")
+  stunt(t, { vol = 1 }) {
+    const P = this.pool, v = P.voice(0.3 * vol);
+    if (!v) return;
+    [79, 84, 91].forEach((m, i) => {
+      P.tone(v, t + i * 0.055, { type: 'triangle', f: mtof(m), dur: i === 2 ? 0.28 : 0.08, vol: 0.5 });
+      P.tone(v, t + i * 0.055, { type: 'sine', f: mtof(m + 12), dur: i === 2 ? 0.2 : 0.06, vol: 0.18 });
+    });
+  }
+
+  // Spola tillbaka: ett band som dras baklänges (lånade förut återsättningens ljud)
+  rewind(t, { vol = 1 }) {
+    const P = this.pool, v = P.voice(0.32 * vol);
+    if (!v) return;
+    P.tone(v, t, { type: 'sawtooth', f: 1400, f1: 260, dur: 0.75, a: 0.02, vol: 0.22 });
+    P.tone(v, t, { type: 'square', f: 30, f1: 14, dur: 0.75, a: 0.02, vol: 0.2 });
+    P.hiss(v, t, { type: 'bandpass', f: 3200, f1: 500, Q: 3, dur: 0.75, a: 0.03, vol: 0.5 });
+  }
+
+  // Spolningen klar: bandet tar fart framåt igen
+  rewindEnd(t, { vol = 1 }) {
+    const P = this.pool, v = P.voice(0.28 * vol);
+    if (!v) return;
+    P.tone(v, t, { type: 'sawtooth', f: 300, f1: 900, dur: 0.16, a: 0.005, vol: 0.25 });
+    P.tone(v, t + 0.14, { type: 'triangle', f: mtof(84), dur: 0.14, vol: 0.4 });
+  }
+
   // Egen träff: ett kort "aj" som faller, skilt från smällen som alla hör
   ouch(t, { vol = 1 }) {
     const P = this.pool, v = P.voice(0.4 * vol);

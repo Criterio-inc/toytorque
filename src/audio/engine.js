@@ -10,10 +10,30 @@ import { pulseWave, softClip, noiseLoop, glide, clamp } from './synth.js';
 
 const waves = new WeakMap(); // pulsvåg per AudioContext
 
+// Varje bil får sin egen klang inom sin motortyp: tyngre bilar låter lägre och mörkare,
+// högre klasser ljusare och vassare, och ett litet eget utslag per bil ur namnet.
+// Förut lät alla 21 bilar som en av två motorer.
+const CLASS_ORDER = ['Rookie', 'Amateur', 'Advanced', 'Semi-Pro', 'Pro'];
+export function engineTone(def = {}) {
+  const c = Math.max(0, CLASS_ORDER.indexOf(def.cls));
+  const m = def.mass ?? 1.3;
+  let h = 0;
+  for (const ch of def.id || '') h = (h * 31 + ch.charCodeAt(0)) % 997;
+  const own = (h / 997 - 0.5) * 0.07;
+  return {
+    pitch: clamp(0.9 + c * 0.05 - (m - 1.3) * 0.08 + own, 0.72, 1.3),
+    bright: clamp(0.78 + c * 0.1 - (m - 1.3) * 0.06, 0.6, 1.4),
+    whine: 0.6 + c * 0.2,
+    grit: 0.8 + c * 0.08,
+  };
+}
+const NEUTRAL = { pitch: 1, bright: 1, whine: 1, grit: 1 };
+
 export class EngineVoice {
-  constructor(ctx, out, noise, kind = 'El') {
+  constructor(ctx, out, noise, kind = 'El', tone = NEUTRAL) {
     this.ctx = ctx;
     this.kind = kind;
+    this.tone = tone; // får bytas när rösten går över till en annan bil
     this.rpm = 0;
     this.nodes = [];
     this.srcs = [];
@@ -95,22 +115,23 @@ export class EngineVoice {
     const rpm = this.rpm;
     const jit = 1 + (Math.random() - 0.5) * 0.012; // lite liv i tomgången
 
+    const tone = this.tone || NEUTRAL;
     if (this.kind === 'Glow') {
-      const f = (38 + 235 * rpm) * doppler * jit;
+      const f = (38 + 235 * rpm) * doppler * jit * tone.pitch;
       glide(this.o1.frequency, f, t);
       glide(this.o2.frequency, f * 0.5, t);
       glide(this.o3.frequency, f, t);
       glide(this.nbp.frequency, 600 + f * 6, t);
-      glide(this.lp.frequency, 900 + 4200 * rpm + 1200 * load, t);
-      glide(this.nzGain.gain, 0.35 + 0.4 * load, t);
+      glide(this.lp.frequency, (900 + 4200 * rpm + 1200 * load) * tone.bright, t);
+      glide(this.nzGain.gain, (0.35 + 0.4 * load) * tone.grit, t);
       glide(this.vol.gain, gain * (0.16 + 0.16 * rpm + 0.1 * load), t);
     } else {
-      const f = (62 + 560 * rpm) * doppler * jit;
+      const f = (62 + 560 * rpm) * doppler * jit * tone.pitch;
       glide(this.o1.frequency, f, t);
       glide(this.o2.frequency, f * 1.002, t);
       glide(this.o3.frequency, f * 4.3, t);
-      glide(this.whine.gain, 0.012 + 0.05 * rpm * (0.4 + load), t);
-      glide(this.lp.frequency, 500 + 2600 * rpm + 1400 * load, t);
+      glide(this.whine.gain, (0.012 + 0.05 * rpm * (0.4 + load)) * tone.whine, t);
+      glide(this.lp.frequency, (500 + 2600 * rpm + 1400 * load) * tone.bright, t);
       glide(this.vol.gain, gain * (0.07 + 0.11 * rpm + 0.06 * load), t);
     }
     glide(this.pan.pan, clamp(pan, -1, 1), t);

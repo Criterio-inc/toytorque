@@ -1,6 +1,6 @@
 import { makeNoise, noiseLoop, glide, clamp } from './synth.js';
 import { Sfx } from './sfx.js';
-import { EngineVoice } from './engine.js';
+import { EngineVoice, engineTone } from './engine.js';
 import { Music } from './music.js';
 import { loadObject } from '../util/saved.js';
 
@@ -221,7 +221,7 @@ class AudioSystem {
     on('countdown', () => S('countdown'));
     on('go', () => S('go'));
     on('lap', (d) => { if (isP(d.racer) && d.lap !== this.game.race?.laps) S('lap'); });
-    on('finalLap', (d) => { if (isP(d.racer)) S('finalLap'); });
+    on('finalLap', (d) => { if (isP(d.racer)) { S('finalLap'); this.music.setFinal(true); } });
     on('finish', (d) => {
       if (!isP(d.racer)) return;
       S('finish', { first: d.position === 1 });
@@ -248,12 +248,12 @@ class AudioSystem {
       const pl = d.car?.vehicle === this.game.player;
       S('respawn', pl ? {} : this._at(d.car?.vehicle.currPos, 0.6));
     });
-    on('stunt', (d) => { if (d.car?.racer.isPlayer) S('armed'); });
+    on('stunt', (d) => { if (d.car?.racer.isPlayer) S('stunt'); });
     on('boost', (d) => {
       const o = d.car?.racer.isPlayer ? { vol: 1, pan: 0 } : this._at(d.car?.vehicle.currPos, 0.8);
       S('fire', { ...o, id: 'turbo' });
     });
-    on('rewind', (d) => S(d.phase === 'start' ? 'respawn' : 'armed'));
+    on('rewind', (d) => S(d.phase === 'start' ? 'rewind' : 'rewindEnd'));
     // Ögonblick som var tysta: egen träff, fel håll, upplåsning, podium
     on('hit', (d) => { if (d.car?.racer?.isPlayer) S('ouch'); });
     on('wrongWay', () => S('wrongWay'));
@@ -300,6 +300,7 @@ class AudioSystem {
       const id = g.mode === 'demo' || g.mode === 'showroom' ? 'menu' : g.levelDef?.music ?? g.levelDef?.id; // egna banor lånar en låt
       // Nytt lopp spelar banans musik (samma låt fortsätter vid omstart)
       if (id && this.music.id !== id) { this.wantMusic = id; this.music.play(id); }
+      this.music.setFinal(false); // nytt lopp: sista-varvet-läget släpps
       this.seenLevel = id;
       this.fanfareDuck = 0;
     }
@@ -334,8 +335,12 @@ class AudioSystem {
     this.seenCars = g.cars;
     this.seenPlayer = g.player;
     this.voices.player?.dispose();
+    this.voices.p2?.dispose();
     for (const s of this.voices.ai) s.voice?.dispose();
-    this.voices.player = g.player ? new EngineVoice(this.ctx, this.engineBus, this.noise, g.player.def?.engine) : null;
+    this.voices.player = g.player ? new EngineVoice(this.ctx, this.engineBus, this.noise, g.player.def?.engine, engineTone(g.player.def)) : null;
+    // Spelare 2 hör sin egen motor, inte en datorbil på avstånd
+    const v2 = g.p2?.vehicle;
+    this.voices.p2 = v2 ? new EngineVoice(this.ctx, this.engineBus, this.noise, v2.def?.engine, engineTone(v2.def)) : null;
     this.voices.ai = Array.from({ length: AI_VOICES }, () => ({ car: null, voice: null }));
     this.reassignIn = 0;
   }
@@ -350,7 +355,10 @@ class AudioSystem {
   _updateEngines(dt) {
     const g = this.game;
     if (!g.cars) return;
-    if (this.voices.player) this.voices.player.update(g.player, dt, { gain: 1, pan: 0, doppler: 1 });
+    // Delad skärm: spelarnas motorer ligger lite åt var sitt håll så att de går att skilja
+    const two = !!this.voices.p2 && !!g.p2;
+    if (this.voices.player) this.voices.player.update(g.player, dt, { gain: two ? 0.85 : 1, pan: two ? -0.35 : 0, doppler: 1 });
+    if (two) this.voices.p2.update(g.p2.vehicle, dt, { gain: 0.85, pan: 0.35, doppler: 1 });
 
     // De närmaste datorbilarna får egna röster (byts lugnt, inte varje bildruta)
     this.reassignIn -= dt;
@@ -358,7 +366,7 @@ class AudioSystem {
       this.reassignIn = 0.25;
       const L = this.listener;
       const near = g.cars
-        .filter((c) => c.vehicle !== g.player)
+        .filter((c) => c.vehicle !== g.player && c !== g.p2)
         .map((c) => ({ c, d: (c.vehicle.currPos.x - L.x) ** 2 + (c.vehicle.currPos.y - L.y) ** 2 + (c.vehicle.currPos.z - L.z) ** 2 }))
         .sort((a, b) => a.d - b.d)
         .slice(0, AI_VOICES)
@@ -374,6 +382,7 @@ class AudioSystem {
           s.voice?.dispose();
           s.voice = new EngineVoice(this.ctx, this.engineBus, this.noise, kind);
         }
+        s.voice.tone = engineTone(c.vehicle.def);
         s.voice.rpm = 0.3;
         s.car = c;
       }
@@ -388,13 +397,16 @@ class AudioSystem {
 
   // Rouletten tickar allt långsammare tills vapnet är klart
   _updateRoulette(t) {
-    const r = this.game.racer;
-    if (!r || !(r.roulette > 0)) { this.rouletteNext = 0; return; }
-    if (t < this.rouletteNext) return;
-    const frac = clamp(r.roulette / 2.2);
-    const left = 1 - frac;
-    this.sfx.play('rouletteTick', { t, pitch: 1 + 0.25 * frac });
-    this.rouletteNext = t + 0.045 + 0.24 * left * left;
+    // Båda spelarna hör sin roulette; spelare 2:s tickar en kvint högre
+    const next = (this.rouletteNexts ||= [0, 0]);
+    [this.game.racer, this.game.p2?.racer].forEach((r, k) => {
+      if (!r || !(r.roulette > 0)) { next[k] = 0; return; }
+      if (t < next[k]) return;
+      const frac = clamp(r.roulette / 2.2);
+      const left = 1 - frac;
+      this.sfx.play('rouletteTick', { t, pitch: (1 + 0.25 * frac) * (k ? 1.5 : 1) });
+      next[k] = t + 0.045 + 0.24 * left * left;
+    });
   }
 
   _updateLoops(t) {

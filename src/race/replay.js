@@ -137,9 +137,12 @@ export class Replay {
   }
 
   // --- Uppspelning ------------------------------------------------------------
-  begin(onEnd) {
+  // background: reprisen går av sig själv bakom resultatskärmen, utan egen panel och utan
+  // att ta tangenterna, och börjar om när den är slut
+  begin(onEnd, { background = false } = {}) {
     if (this.frames < 2) return false;
     const g = this.game;
+    this.background = background;
     this.closed = true;
     this.active = true;
     this.onEnd = onEnd;
@@ -165,10 +168,12 @@ export class Replay {
       g.camera.updateProjectionMatrix();
     }
     g.hud.setVisible(false);
-    this._buildUi();
     this.startedAt = performance.now();
     this._onKey = (e) => this._key(e);
-    window.addEventListener('keydown', this._onKey, true);
+    if (!background) {
+      this._buildUi();
+      window.addEventListener('keydown', this._onKey, true);
+    }
     this._newShot();
     return true;
   }
@@ -257,7 +262,7 @@ export class Replay {
     g.sun.position.copy(root.position).add(g.sunOffset);
     this._updateUi();
     g.renderer.render(g.scene, g.camera);
-    if (this.t >= this.duration && !this.paused) this._stop();
+    if (this.t >= this.duration && !this.paused) { if (this.background) this.seek(0); else this._stop(); }
   }
 
   _fx(e) {
@@ -288,6 +293,7 @@ export class Replay {
       const r = Math.random();
       const prev = this.shot.kind;
       kind = r < 0.38 ? 'chase' : r < 0.78 ? 'trackside' : 'bumper';
+      if (this.background && kind === 'bumper') kind = 'chase'; // bakom resultatskärmen ska bilen synas, inte asfalten
       if (kind === prev && prev !== 'trackside') kind = 'trackside';
     }
     this.shot = { kind, t: 4 + Math.random() * 3, age: 0, spot: null, side: Math.random() < 0.5 ? 1 : -1, orbit: Math.random() * 6.28, bumper: Math.random() < 0.5 ? 'front' : 'wheel' };

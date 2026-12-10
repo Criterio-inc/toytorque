@@ -44,7 +44,7 @@ export class Ghost {
       o.castShadow = false;
     });
     this.model.root.visible = false;
-    game.levelGroup.add(this.model.root);
+    game.raceGroup.add(this.model.root);
   }
 
   get bestTime() { return this.best?.time ?? null; }

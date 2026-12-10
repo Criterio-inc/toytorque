@@ -50,7 +50,28 @@ export const LOGO_SVG = `<svg class="brand" viewBox="0 0 1200 330" overflow="vis
     </g>
   </g>
 </svg>`;
-export const DIFF = [['easy', 'Lätt'], ['normal', 'Normal'], ['hard', 'Svår']];
+// Auto börjar på Lätt och följer hur det går i enkla lopp (se autoDifficulty nedan)
+export const DIFF = [['auto', 'Auto'], ['easy', 'Lätt'], ['normal', 'Normal'], ['hard', 'Svår']];
+const LEVELS3 = ['easy', 'normal', 'hard'];
+// Den svårighet som faktiskt körs
+export const realDifficulty = (s) => (s.difficulty === 'auto' ? (LEVELS3.includes(s.autoLevel) ? s.autoLevel : 'easy') : s.difficulty);
+export const difficultyLabel = (s) => (s.difficulty === 'auto' ? `Auto (${DIFF.find((d) => d[0] === realDifficulty(s))[1].toLowerCase()})` : DIFF.find((d) => d[0] === s.difficulty)[1]);
+// Efter ett enkelt lopp i Auto: två lopp i rad i botten gör datorförarna ett snäpp lättare,
+// två klara segrar i rad ett snäpp svårare. Ger +1, -1 eller 0 (ändrades svårigheten?).
+export function autoDifficulty(s, { position, field, clearWin }) {
+  if (s.difficulty !== 'auto' || field < 3) return 0;
+  const i = LEVELS3.indexOf(realDifficulty(s));
+  let streak = Number.isInteger(s.autoStreak) ? s.autoStreak : 0;
+  if (position >= field - 1) streak = streak < 0 ? streak - 1 : -1;
+  else if (position === 1 && clearWin) streak = streak > 0 ? streak + 1 : 1;
+  else streak = 0;
+  let step = 0;
+  if (streak <= -2 && i > 0) step = -1;
+  else if (streak >= 2 && i < 2) step = 1;
+  if (step) { s.autoLevel = LEVELS3[i + step]; streak = 0; }
+  s.autoStreak = Math.max(-2, Math.min(2, streak));
+  return step;
+}
 // Grafik: Auto sänker sig själv när datorn inte hinner (core/game.js)
 export const GFX = [['auto', 'Auto'], ['high', 'Tuff'], ['low', 'Enkel']];
 // Tangent → menykommando (samma namn som handkontrollen ger i input/padNav.js)
@@ -87,7 +108,7 @@ export function trackCard(l, menu) {
   const opp = menu.flow === 'race2' ? Math.min(6, menu.settings.opponents) : menu.settings.opponents; // delad skärm kör med högst sex
   const rec = loadRecords()[l.id];
   const record = rec && rec.layout === (l.layout ?? 1) ? `Rekord: <b>${formatTime(rec.lap)}</b>${rec.car && CARS[rec.car] ? ` med ${CARS[rec.car].name}` : ''}` : 'Inget rekord än';
-  const diff = menu.flow === 'timetrial' ? '' : ` · ${DIFF.find((d) => d[0] === menu.settings.difficulty)[1].toLowerCase()}`;
+  const diff = menu.flow === 'timetrial' ? '' : ` · ${difficultyLabel(menu.settings).toLowerCase()}`;
   return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}${diff}</p><p class="meta">${record}</p></div>`;
 }
 
@@ -107,6 +128,8 @@ export function loadSettings() {
   const out = {};
   const pick = (k, ok) => { if (ok.includes(raw[k])) out[k] = raw[k]; };
   pick('difficulty', DIFF.map((d) => d[0]));
+  pick('autoLevel', LEVELS3);
+  if (Number.isInteger(raw.autoStreak)) out.autoStreak = Math.max(-2, Math.min(2, raw.autoStreak));
   pick('assist', ASSIST.map((a) => a[0]));
   pick('gfx', ['auto', 'high', 'low']);
   pick('weapons', [true, false]);

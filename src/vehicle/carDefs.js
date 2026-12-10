@@ -266,6 +266,7 @@ export const CARS = {
     accTime: 6.8,
     mass: 2.2,
     mu: 1.35,
+    aiPace: 0.95, // hög och tung: datorn går annars brett högst upp i Kvarterets backe och fastnar mot staketet
     cornering: 8.5,
     steerMax: 0.34,
     steerMod: 0.7,

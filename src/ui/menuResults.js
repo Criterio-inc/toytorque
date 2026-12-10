@@ -4,7 +4,7 @@ import { loadRecords, recordLap } from '../race/records.js';
 import { RIVALS, loadRivals, isRivalOpen, recordDuel } from '../race/rivals.js';
 import { formatTime, ordinal } from './hud.js';
 import { applyTimeTrial, fmt as fmtChallenge } from '../race/progress.js';
-import { carCard, table, resultsTable } from './menuParts.js';
+import { carCard, table, resultsTable, autoDifficulty, saveSettings } from './menuParts.js';
 
 // ---------------------------------------------------------------------------
 // Skärmarna efter målgång: resultat, cupresultat, duellresultat, UPPLÅST!,
@@ -47,6 +47,13 @@ export function resultScreen(menu) {
   const r2 = g.p2?.racer;
   const pl = (x) => `${x.position}${ordinal(x.position)}`;
   const rec = recordLap(g.levelDef.id, r.bestLap, g.carId, g.levelDef.layout ?? 1);
+  // Svårighet Auto följer utfallet i enkla lopp: klar seger = ingen annan i mål när resultatet visas
+  let shift = 0;
+  if (menu.flow === 'race' && g.mode === 'race' && !r2) {
+    const others = g.race.racers.filter((x) => x !== r);
+    shift = autoDifficulty(menu.settings, { position: r.position, field: g.race.racers.length, clearWin: !others.some((x) => x.finished) });
+    saveSettings(menu.settings);
+  }
   const nextItem = menu.flow === 'editor' ? null : menu._nextItem();
   const scr = {
     title: g.mode === 'timetrial' ? 'Tidskörning' : r2 ? `Spelare ${r2.position < r.position ? 2 : 1} vann!` : `${pl(r)} plats`,
@@ -63,6 +70,7 @@ export function resultScreen(menu) {
       <p>Bästa varv: <b>${formatTime(r.bestLap) ?? '--'}</b>${rec.improved ? ' <span class="ok">nytt banrekord!</span>' : rec.best != null ? ` · rekord ${formatTime(rec.best)}` : ''}</p>
       ${best != null ? `<p>Spöke: <b>${formatTime(best)}</b></p>` : ''}
       ${tt?.challenge != null ? `<p>Utmaning: <b>${fmtChallenge(tt.challenge)}</b> · ${tt.beaten ? '<span class="ok">Slagen! ★</span>' : '<span class="no">Inte slagen</span>'}</p>` : ''}
+      ${shift ? `<p>${shift > 0 ? 'Det där gick lätt. Datorförarna blir lite snabbare nästa lopp.' : 'Datorförarna tar det lite lugnare nästa lopp.'}</p>` : ''}
       ${g.mode !== 'timetrial' ? resultsTable(g.race.racers) : ''}</div>`,
     onBack: () => menu.home(),
     hint: 'Enter välj',
@@ -118,6 +126,7 @@ export function replayItem(menu, getScreen) {
         menu.stack = [];
         menu.go(scr, { replace: true, index: Math.max(0, index) });
         menu._swallow();
+        menu.game.startReplay(null, { background: true }); // tillbaka på resultatet: filmen rullar vidare bakom
       });
       if (ok) { menu.stack = []; menu.hide(); menu.game.input.queue.length = 0; }
     },

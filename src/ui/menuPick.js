@@ -1,5 +1,5 @@
 import { GarageWall } from './garageWall.js';
-import { DIFF, trackCard, saveSettings } from './menuParts.js';
+import { DIFF, trackCard, saveSettings, difficultyLabel } from './menuParts.js';
 
 // ---------------------------------------------------------------------------
 // Bilvalet (bilhyllan) och banvalet med förhandsvisning bakom menyn. Varje
@@ -54,7 +54,7 @@ export function trackScreen(menu, next) {
     }),
     // Svårigheten går att ändra på vägen in i loppet, inte bara under Inställningar
     ...(menu.flow === 'timetrial' ? [] : [{
-      get label() { return `Svårighet: ${DIFF.find((d) => d[0] === self.settings.difficulty)[1]}`; },
+      get label() { return `Svårighet: ${difficultyLabel(self.settings)}`; },
       left: () => { self.settings.difficulty = cycDiff(-1); saveSettings(self.settings); },
       right: () => { self.settings.difficulty = cycDiff(1); saveSettings(self.settings); },
     }])],
