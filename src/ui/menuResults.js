@@ -28,7 +28,7 @@ export function rivalResultScreen(menu) {
     items,
     side: () => `<div class="card"><h3>Duell</h3>
       <p>${res.won ? (res.next ? `Nästa rival väntar: <b>${res.next.name}</b>.` : 'Det finns ingen kvar att slå. Du är snabbast.') : `”${r.line}”`}</p>
-      <p>Total tid: <b>${formatTime(menu.game.racer.finishTime) ?? '--'}</b></p>
+      <p>Total tid: <b>${formatTime(menu.game.racer.finishTime) ?? '–'}</b></p>
       ${resultsTable(menu.game.race.racers)}</div>`,
     onBack: () => menu.home(),
     hint: 'Enter välj',
@@ -66,8 +66,8 @@ export function resultScreen(menu) {
       { label: 'Till startmenyn', select: () => menu.home() },
     ],
     side: () => `<div class="card"><h3>Resultat</h3>
-      <p>Total tid: <b>${formatTime(r.finishTime) ?? '--'}</b></p>
-      <p>Bästa varv: <b>${formatTime(r.bestLap) ?? '--'}</b>${rec.improved ? ' <span class="ok">nytt banrekord!</span>' : rec.best != null ? ` · rekord ${formatTime(rec.best)}` : ''}</p>
+      <p>Total tid: <b>${formatTime(r.finishTime) ?? '–'}</b></p>
+      <p>Bästa varv: <b>${formatTime(r.bestLap) ?? '–'}</b>${rec.improved ? ' <span class="ok">nytt banrekord!</span>' : rec.best != null ? ` · rekord ${formatTime(rec.best)}` : ''}</p>
       ${best != null ? `<p>Spöke: <b>${formatTime(best)}</b></p>` : ''}
       ${tt?.challenge != null ? `<p>Utmaning: <b>${fmtChallenge(tt.challenge)}</b> · ${tt.beaten ? '<span class="ok">Slagen! ★</span>' : '<span class="no">Inte slagen</span>'}</p>` : ''}
       ${shift ? `<p>${shift > 0 ? 'Det där gick lätt. Datorförarna blir lite snabbare nästa lopp.' : 'Datorförarna tar det lite lugnare nästa lopp.'}</p>` : ''}

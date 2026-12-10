@@ -6,7 +6,8 @@ import { isCarUnlocked, isCupOpen, progressSummary } from '../race/progress.js';
 import { loadStuntProgress } from '../stunt/stunt.js';
 import { TrackEditor } from '../editor/editor.js';
 import { PadNav } from '../input/padNav.js';
-import { LOGO_SVG, DIFF, KEY_NAV, assistOf, loadSettings, saveSettings, realDifficulty } from './menuParts.js';
+import { icon } from './icons.js';
+import { LOGO_HTML, gridMove, DIFF, KEY_NAV, assistOf, loadSettings, saveSettings, realDifficulty } from './menuParts.js';
 import * as Pk from './menuPick.js';
 import * as R from './menuResults.js';
 import * as O from './menuOptions.js';
@@ -146,6 +147,11 @@ export class Menu {
   _nav(name) {
     const items = this.screen.items.filter((i) => !i.disabled);
     const cur = items[this.index];
+    if (this.screen.grid && ['up', 'down', 'left', 'right'].includes(name)) {
+      const j = gridMove(this.index, items.length, name);
+      if (j !== this.index) { this.index = j; this.ui('move'); this.render(); this.screen.onMove?.(items[j]); }
+      return;
+    }
     if (name === 'up') { this.index = (this.index - 1 + items.length) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
     else if (name === 'down') { this.index = (this.index + 1) % items.length; this.ui('move'); this.render(); this.screen.onMove?.(items[this.index]); }
     else if (name === 'left') { if (cur?.left) { cur.left(); this.ui('move'); this.render(); } else if (this.screen.left) { this.screen.left(); this.ui('move'); } }
@@ -216,26 +222,26 @@ export class Menu {
   mainScreen() {
     const self = this;
     return {
-      title: 'LOGO', sub: 'Radiostyrd racing',
+      title: 'LOGO', sub: 'Radiostyrd racing', grid: true,
       items: [
-        { label: 'Enkelt lopp', name: 'Enkelt lopp', desc: 'Ett lopp mot datorförare på valfri bana, med vapen. Senaste bilen är redan vald.', select: () => { this.flow = 'race'; this._quickRace(); } },
-        { label: 'Mästerskap', name: 'Mästerskap', desc: 'Fyra cuper med flera lopp och poäng. Vinster låser upp bilar och nästa cup.', select: () => { this.flow = 'cup'; this.go(this.cupScreen()); } },
-        { get label() { return `Rivaler <small>${loadRivals().beaten.length}/${RIVALS.length}</small>`; }, name: 'Rivaler', desc: 'Dueller en mot en på rivalens hemmabana. Slå alla åtta.', select: () => { this.flow = 'rival'; this.go(this.rivalScreen()); } },
-        { label: 'Två spelare', name: 'Två spelare', desc: 'Delad skärm: WASD mot piltangenterna, eller två handkontroller.', select: () => { this.flow = 'race2'; this.go(this.carScreen(() => this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startRace(2))), 2)))); } },
-        { label: 'Tidskörning', name: 'Tidskörning', desc: 'Ensam mot klockan och ditt eget spöke. Slå banans utmaningstid så låses en bil upp.', select: () => { this.flow = 'timetrial'; this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startTimeTrial())))); } },
+        { icon: 'flagga', color: 'rod', label: 'Enkelt lopp', name: 'Enkelt lopp', desc: 'Ett lopp mot datorförare på valfri bana, med vapen. Senaste bilen är redan vald.', select: () => { this.flow = 'race'; this._quickRace(); } },
+        { icon: 'pokal', color: 'gul', calm: true, label: 'Mästerskap', name: 'Mästerskap', desc: 'Fyra cuper med flera lopp och poäng. Vinster låser upp bilar och nästa cup.', select: () => { this.flow = 'cup'; this.go(this.cupScreen()); } },
+        { icon: 'duell', color: 'lila', get label() { return `Rivaler <small>${loadRivals().beaten.length}/${RIVALS.length}</small>`; }, name: 'Rivaler', desc: 'Dueller en mot en på rivalens hemmabana. Slå alla åtta.', select: () => { this.flow = 'rival'; this.go(this.rivalScreen()); } },
+        { icon: 'tva', color: 'gron', label: 'Två spelare', name: 'Två spelare', desc: 'Delad skärm: WASD mot piltangenterna, eller två handkontroller.', select: () => { this.flow = 'race2'; this.go(this.carScreen(() => this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startRace(2))), 2)))); } },
+        { icon: 'klocka', color: 'orange', label: 'Tidskörning', name: 'Tidskörning', desc: 'Ensam mot klockan och ditt eget spöke. Slå banans utmaningstid så låses en bil upp.', select: () => { this.flow = 'timetrial'; this.go(this.carScreen(() => this.go(this.trackScreen(() => this.startTimeTrial())))); } },
         // --- Stuntläge: fri körning i Stuntarenan ---
-        { get label() { const p = loadStuntProgress(); return `Stuntarena <small>★ ${p.stars.length}/20${p.allStars ? ' · klar' : ''}</small>`; }, name: 'Stuntarena', desc: 'Fri körning i en arena med tjugo stjärnor att nå. Alla stjärnor ger en bil.', select: () => { this.flow = 'stunt'; this.go(this.carScreen(() => this.startStunt())); } },
+        { icon: 'stjarna', color: 'bla', get label() { const p = loadStuntProgress(); return `Stuntarena <small>★ ${p.stars.length}/20${p.allStars ? ' · klar' : ''}</small>`; }, name: 'Stuntarena', desc: 'Fri körning i en arena med tjugo stjärnor att nå. Alla stjärnor ger en bil.', select: () => { this.flow = 'stunt'; this.go(this.carScreen(() => this.startStunt())); } },
         // Garaget: en vägg i en leksaksaffär med alla bilar i sina kartonger (ui/garageWall.js)
-        { get label() { return `Garage <small>${progressSummary().carsUnlocked}/${CAR_ORDER.length}</small>`; }, name: 'Garage', desc: 'Alla bilar i sina kartonger, och vad som krävs för att låsa upp dem.', select: () => { (this.wall ||= new GarageWall(this.game)).open(this.sel, () => this.render()); } },
-        { label: 'Banbyggaren', name: 'Banbyggaren', desc: 'Rita en egen bana, spara den och kör den.', select: () => this.openEditor() },
-        { label: 'Inställningar', name: 'Inställningar', desc: 'Svårighet, körhjälp, grafik, ljud och framsteg.', select: () => this.go(this.optionsScreen()) },
+        { icon: 'garage', color: 'turkos', get label() { return `Garage <small>${progressSummary().carsUnlocked}/${CAR_ORDER.length}</small>`; }, name: 'Garage', desc: 'Alla bilar i sina kartonger, och vad som krävs för att låsa upp dem.', select: () => { (this.wall ||= new GarageWall(this.game)).open(this.sel, () => this.render()); } },
+        { icon: 'penna', color: 'kartong-l', calm: true, label: 'Banbyggaren', name: 'Banbyggaren', desc: 'Rita en egen bana, spara den och kör den.', select: () => this.openEditor() },
+        { icon: 'kugg', color: 'kartong-l', calm: true, label: 'Inställningar', name: 'Inställningar', desc: 'Svårighet, körhjälp, grafik, ljud och framsteg.', select: () => this.go(this.optionsScreen()) },
       ],
       // Ett kort som förklarar det markerade läget med en mening (startmenyn hade nio val utan förklaring)
       side: () => { const it = self.screen?.items?.[self.index]; return it?.desc ? `<div class="card"><h3>${it.name}</h3><p>${it.desc}</p></div>` : null; },
       onBack: () => {},
       enter: () => this._demoBehind(),
       // Webbläsaren släpper inte ljudet förrän spelaren tryckt på något; säg det i stället för att vara tyst
-      get hint() { return self._audioWaiting() ? 'Tryck på valfri tangent för ljud · ↑↓ välj · Enter starta' : '↑↓ välj · Enter starta'; },
+      get hint() { return self._audioWaiting() ? 'Tryck på valfri tangent för ljud · piltangenterna väljer · Enter starta' : 'Piltangenterna väljer · Enter starta'; },
     };
   }
 
@@ -444,15 +450,18 @@ export class Menu {
     const rows = items.map((it) => {
       if (!it.disabled) k++;
       const on = !it.disabled && k === this.index;
-      const arrows = it.left ? '<span class="arr">◀</span>' : '';
+      const arrows = it.left ? '<span class="arr l">◀</span>' : '';
       const arrowsR = it.right ? '<span class="arr">▶</span>' : '';
-      return `<li class="${on ? 'on' : ''}${it.disabled ? ' off' : ''}${it.locked ? ' locked' : ''}" data-i="${it.disabled ? -1 : k}">${on ? arrows : ''}${it.label}${on ? arrowsR : ''}</li>`;
+      const ik = it.icon ? `<span class="ik">${icon(it.icon)}</span>` : it.locked ? `<span class="ik">${icon('las')}</span>` : '';
+      return `<li class="${on ? 'on' : ''}${it.disabled ? ' off' : ''}${it.locked ? ' locked' : ''}${it.calm ? ' lugn' : ''}"${it.color ? ` style="--c:var(--${it.color})"` : ''} data-i="${it.disabled ? -1 : k}">${ik}${on ? arrows : ''}<span class="txt">${it.label}</span>${on ? arrowsR : ''}</li>`;
     }).join('');
+    // Startmenyn är ett rutnät av etiketter; långa listor (banvalet, inställningarna) packas tätare
+    const ulCls = s.grid ? 'grid' : items.length > 9 ? 'many' : '';
     const side = s.side ? s.side() : null;
     const q = (sel) => this.el.querySelector(sel);
     // Samma skärm som förra gången: byt bara det som ändrats. Att bygga om allt för varje
     // knapptryck ritar om loggan med sin skugga varje gång, och det märks som tröghet.
-    const same = this._drawn === s && q('ul') && !!q('.sub') === !!s.sub && !!q('.side') === (side != null);
+    const same = this._drawn === s && q('ul') && q('ul').className === ulCls && !!q('.sub') === !!s.sub && !!q('.side') === (side != null);
     const set = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; return true; } return false; };
     let bind = true;
     if (same) {
@@ -464,10 +473,10 @@ export class Menu {
       this._hintShown = s.hint;
     } else {
       this.el.innerHTML = `
-      <div class="panel">
-        <div class="logo">${s.title === 'LOGO' ? LOGO_SVG : s.title}</div>
+      <div class="panel well">
+        <div class="logo">${s.title === 'LOGO' ? LOGO_HTML : s.title}</div>
         ${s.sub ? `<div class="sub">${s.sub}</div>` : ''}
-        <ul>${rows}</ul>
+        <ul class="${ulCls}">${rows}</ul>
       </div>
       ${side != null ? `<div class="side">${side}</div>` : ''}
       <div class="hintbar">${this._hint(s)}</div>`;
@@ -486,7 +495,7 @@ export class Menu {
         const arr = ev.target.closest?.('.arr');
         if ((it.left || it.right) && (arr || !it.select)) {
           const r = li.getBoundingClientRect();
-          const back = arr ? arr === li.firstElementChild : ev.clientX < r.left + r.width / 2;
+          const back = arr ? arr.classList.contains('l') : ev.clientX < r.left + r.width / 2;
           const fn = back ? it.left : it.right;
           if (fn) { fn(); this.ui('move'); this.render(); }
           return;

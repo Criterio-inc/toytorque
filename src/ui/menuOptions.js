@@ -75,7 +75,7 @@ export function aboutScreen(menu) {
     side: () => `<div class="card"><h3>ToyTorque</h3>
       <p>Radiostyrd racing av Pär Levander, Critero Consulting. Fri programvara under MIT-licensen.</p>
       <h3>Byggt med</h3>
-      <p>three.js (MIT) och Rapier (Apache 2.0). Licenstexterna finns i filen licenser.txt bredvid spelet.</p></div>`,
+      <p>three.js (MIT) och Rapier (Apache 2.0). Typsnitten Lilita One och Fredoka (SIL Open Font License). Licenstexterna finns i filen licenser.txt bredvid spelet.</p></div>`,
     hint: 'Enter · Esc tillbaka',
   };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { formatTime } from '../ui/hud.js';
+import { formatClock } from '../ui/hud.js';
 import { clearSpot } from '../camera/chaseCamera.js';
 
 // ---------------------------------------------------------------------------
@@ -388,7 +388,7 @@ export class Replay {
   _updateUi() {
     if (!this.ui) return;
     const name = this.cars[this.focus].racer.name;
-    const txt = `${formatTime(this.t)} / ${formatTime(this.duration)} · ${this.paused ? 'PAUS' : SPEEDS[this.speedIdx] + '×'} · ${STYLES[this.style][1]} · ${name}`;
+    const txt = `${formatClock(this.t)} / ${formatClock(this.duration)} · ${this.paused ? 'PAUS' : SPEEDS[this.speedIdx] + '×'} · ${STYLES[this.style][1]} · ${name}`;
     if (txt !== this.uiTxt) { this.uiInfo.textContent = txt; this.uiTxt = txt; }
     this.uiBar.style.width = `${(this.duration ? this.t / this.duration : 0) * 100}%`;
     this.ui.classList.toggle('blink', !this.paused && Math.floor(performance.now() / 600) % 2 === 0);

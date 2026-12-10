@@ -622,7 +622,7 @@ export class Game {
     this.hud.update(dt, { race: this.race, racer: this.racer, vehicle: this.player, racers: this.race.racers });
     this.hud.setDevice(this.input.lastDevice);
     if (this.bonus) this.hud.bonus(dt, this.p1.stunt, this.racer.fx.boost > 0);
-    if (this.mapMode && this.mapOn) this.minimap.update(dt, this.cars.map((c) => ({ x: c.model.root.position.x, z: c.model.root.position.z, color: carColor(c), me: c === this.p1, p2: c === this.p2 })));
+    if (this.mapMode && this.mapOn) this.minimap.update(dt, this.cars.map((c) => ({ x: c.model.root.position.x, z: c.model.root.position.z, color: carColor(c), me: c === this.p1, p2: c === this.p2, frac: (c === this.p1 || c === this.p2) && c.racer.trackIndex >= 0 ? c.racer.trackIndex / this.track.N : null })));
     if (this.stunt) { this.stunt.render(dt, this.clock.elapsedTime); this.hud.stunt({ count: this.stunt.count, total: this.stunt.total, time: this.stunt.time }); }
     this.menu?.tick();
     if (this.p2 && !this.replaying) return this._renderSplit(dt);

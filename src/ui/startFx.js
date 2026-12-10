@@ -16,7 +16,7 @@ function digitTextures() {
     const c = document.createElement('canvas');
     c.width = d === 'GO!' ? 512 : 256; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.font = 'italic 900 210px "Arial Black", "Trebuchet MS", sans-serif';
+    ctx.font = '400 210px "Lilita One", "Arial Black", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const x = c.width / 2, y = 136;
