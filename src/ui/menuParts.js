@@ -1,6 +1,10 @@
 import { CARS, carStats } from '../vehicle/carDefs.js';
 import { loadRecords } from '../race/records.js';
 import { formatTime, ordinal } from './hud.js';
+import { CHALLENGE, fmt as fmtChallenge } from '../race/progress.js';
+import { buildTrackData } from '../track/track.js';
+import { trackSvg, profileSvg, heightRange } from './minimap.js';
+import { icon } from './icons.js';
 import { loadObject } from '../util/saved.js';
 
 // ---------------------------------------------------------------------------
@@ -26,30 +30,18 @@ export const SETTINGS_KEY = 'revolt.settings';
 // Utvecklarläget (lås upp allt) visas bara med ?dev=1 i adressen: i spelarens meny låg det tre tryck från startmenyn
 export const DEV_MODE = new URLSearchParams(location.search).has('dev');
 
-// Loggan som SVG: tjock svart kontur, vit innerkant, glansiga gradienter,
-// fartstreck och rutig flagga (i stil med ToyTorque-omslaget)
-export const LOGO_SVG = `<svg class="brand" viewBox="0 0 1200 330" overflow="visible" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ToyTorque">
-  <defs>
-    <linearGradient id="gToy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7a0"/><stop offset=".35" stop-color="#ffd21a"/><stop offset=".7" stop-color="#ff8a12"/><stop offset="1" stop-color="#ff4a0e"/></linearGradient>
-    <linearGradient id="gTorque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset=".35" stop-color="#5fd2ff"/><stop offset=".75" stop-color="#1f86f0"/><stop offset="1" stop-color="#0e4fc4"/></linearGradient>
-    <linearGradient id="gShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <pattern id="chk" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#fff"/><rect width="9" height="9" fill="#111"/><rect x="9" y="9" width="9" height="9" fill="#111"/></pattern>
-  </defs>
-  <g transform="translate(60 40) skewX(-14) rotate(-5 520 150)">
-    <path d="M40 70 L620 22 L624 34 L44 84 Z" fill="#ff8a12" opacity=".85"/>
-    <path d="M560 40 L1080 0 L1083 10 L563 52 Z" fill="#39b9ff" opacity=".85"/>
-    <path d="M60 205 L760 150 L770 168 L70 222 Z" fill="#ff6a12" opacity=".9"/>
-    <path d="M90 232 L700 186 L705 198 L95 244 Z" fill="#39b9ff" opacity=".85"/>
-    <rect x="600" y="214" width="240" height="36" fill="url(#chk)" transform="skewX(-20)" opacity=".95"/>
-    <g font-family="'Arial Black','Trebuchet MS',sans-serif" font-weight="900" font-style="italic" font-size="180" letter-spacing="-6" paint-order="stroke" stroke-linejoin="round">
-      <text x="40" y="200" stroke="#0b0716" stroke-width="64" fill="#0b0716" transform="translate(10 12)">ToyTorque</text>
-      <text x="40" y="200" stroke="#0b0716" stroke-width="60">ToyTorque</text>
-      <text x="40" y="200" stroke="#ffffff" stroke-width="14">ToyTorque</text>
-      <text x="40" y="200"><tspan fill="url(#gToy)">Toy</tspan><tspan fill="url(#gTorque)">Torque</tspan></text>
-      <text x="40" y="200" fill="url(#gShine)">ToyTorque</text>
-    </g>
-  </g>
-</svg>`;
+// Loggan: namnet tryckt på en röd etikett, i samma stil som resten av gränssnittet.
+// Ren text i spelets rubriktypsnitt, så att den är skarp i alla storlekar.
+export const LOGO_HTML = '<span class="brand" role="img" aria-label="ToyTorque">Toy<i>Torque</i></span>';
+// Rutnät (startmenyn): första valet ligger över hela bredden, resten i två kolumner.
+// Ger nästa markering för en piltangent; i är nuvarande val och n antalet val.
+export function gridMove(i, n, dir) {
+  if (dir === 'down') return i === 0 ? 1 : i + 2 < n ? i + 2 : 0;
+  if (dir === 'up') return i === 0 ? n - 1 : i <= 2 ? 0 : i - 2;
+  if (dir === 'right') return i === 0 ? 1 : i % 2 === 1 && i + 1 < n ? i + 1 : i;
+  if (dir === 'left') return i > 0 && i % 2 === 0 ? i - 1 : i;
+  return i;
+}
 // Auto börjar på Lätt och följer hur det går i enkla lopp (se autoDifficulty nedan)
 export const DIFF = [['auto', 'Auto'], ['easy', 'Lätt'], ['normal', 'Normal'], ['hard', 'Svår']];
 const LEVELS3 = ['easy', 'normal', 'hard'];
@@ -89,10 +81,26 @@ export function bar(label, v, cls = '') {
   return `<div class="stat"><span>${label}</span><div class="bar ${cls}"><i style="width:${pct}%"></i></div></div>`;
 }
 
+// Banans form räknas ur bandatan första gången kortet visas (några millisekunder) och sparas sedan
+const _shape = new Map();
+function trackShape(l) {
+  const key = `${l.id}:${l.layout ?? 1}`;
+  if (!_shape.has(key)) {
+    let v = null;
+    try {
+      const t = buildTrackData(l.track);
+      const [y0, y1] = heightRange(t);
+      v = { map: trackSvg(t), profile: profileSvg(t), length: Math.round(t.length), climb: y1 - y0 };
+    } catch { /* en bana utan giltig slinga får ett kort utan karta */ }
+    _shape.set(key, v);
+  }
+  return _shape.get(key);
+}
+
 export function carCard(d, fresh = false) {
   const s = carStats(d);
   return `<div class="card${fresh ? ' fresh' : ''}">
-    <h3>${fresh ? '🔓 ' : ''}${d.name}</h3>
+    <h3>${fresh ? icon('olast', 'rad') + ' ' : ''}${d.name}</h3>
     <p class="meta">${d.cls} · ${d.engine === 'Glow' ? 'Glow (nitro)' : 'El'} · ${d.drive}${d.assist ? ' · körhjälp' : ''}</p>
     ${d.desc ? `<p class="desc">${d.desc}</p>` : ''}
     ${bar('Fart', s.fart)}
@@ -107,9 +115,19 @@ export function carCard(d, fresh = false) {
 export function trackCard(l, menu) {
   const opp = menu.flow === 'race2' ? Math.min(6, menu.settings.opponents) : menu.settings.opponents; // delad skärm kör med högst sex
   const rec = loadRecords()[l.id];
-  const record = rec && rec.layout === (l.layout ?? 1) ? `Rekord: <b>${formatTime(rec.lap)}</b>${rec.car && CARS[rec.car] ? ` med ${CARS[rec.car].name}` : ''}` : 'Inget rekord än';
+  const mine = rec && rec.layout === (l.layout ?? 1) ? rec : null;
+  const goal = CHALLENGE[l.id];
   const diff = menu.flow === 'timetrial' ? '' : ` · ${difficultyLabel(menu.settings).toLowerCase()}`;
-  return `<div class="card"><h3>${l.name}</h3><p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}${diff}</p><p class="meta">${record}</p></div>`;
+  const sh = trackShape(l);
+  // Kartan, och bredvid den de två tider som är värda att jaga: det egna rekordet och banans utmaning
+  const times = `<div class="tider">
+      <div class="tid rek"><span>Ditt rekord</span><b>${mine ? formatTime(mine.lap) : '–'}</b></div>
+      ${mine?.car && CARS[mine.car] ? `<div class="meta">med ${CARS[mine.car].name}</div>` : ''}
+      ${goal != null ? `<div class="tid"><span>Utmaning</span><b>${fmtChallenge(goal)}</b></div>` : ''}
+      ${sh ? `<div class="meta">${sh.length} m${sh.climb > 0.5 ? ` · ${sh.climb.toFixed(1).replace('.', ',')} m höjdskillnad` : ' · plan'}</div>` : ''}
+    </div>`;
+  const shape = sh ? `<div class="bankarta">${sh.map}${times}</div>${sh.profile ? `<div class="banprofil">${sh.profile}</div>` : ''}` : `<div class="bankarta ensam">${times}</div>`;
+  return `<div class="card"><h3>${l.name}</h3>${shape}<p>${BLURB[l.id] ?? ''}</p><p class="meta">${menu.settings.laps} varv · ${opp} motståndare · vapen ${menu.settings.weapons ? 'på' : 'av'}${diff}</p></div>`;
 }
 
 export function table(rows) {
@@ -118,7 +136,7 @@ export function table(rows) {
 
 export function resultsTable(racers) {
   const sorted = [...racers].sort((a, b) => a.position - b.position);
-  return table(sorted.map((r) => [`${r.position}${ordinal(r.position)}`, r.name, r.finished ? formatTime(r.finishTime) : '--', r.isPlayer]));
+  return table(sorted.map((r) => [`${r.position}${ordinal(r.position)}`, r.name, r.finished ? formatTime(r.finishTime) : '–', r.isPlayer]));
 }
 
 // Sparade inställningar rensas: okända värden faller tillbaka på standard

@@ -42,7 +42,7 @@ Kör `npm test` och `npm run build` innan du säger att något är klart. Ändri
 - `src/weapons/`: vapen, sannolikheter per placering och effekter.
 - `src/audio/`: all musik och alla ljud syntetiseras med Web Audio. Det finns inga ljudfiler.
 - `src/editor/`: banbyggaren. `src/stunt/`: stuntarenan.
-- `src/ui/`: meny, HUD och starteffekter. Menyn är delad: `menu.js` (navigering och start), `menuPick.js` (bil- och banval), `menuResults.js`, `menuOptions.js` och `menuParts.js` (texter, kort, sparade inställningar). Loggan är en SVG i `menuParts.js`.
+- `src/ui/`: meny, HUD och starteffekter. Menyn är delad: `menu.js` (navigering och start), `menuPick.js` (bil- och banval), `menuResults.js`, `menuOptions.js` och `menuParts.js` (texter, kort, sparade inställningar). Utseendet är tryckt kartong: brun wellpapp med färgade etiketter. All CSS för HUD och meny ligger i `index.html` och räknar i enheten `--u`, som krymps i delad skärm. Typsnitten Lilita One och Fredoka (SIL OFL) ligger i `public/fonts/`. Ikonerna är egna SVG-former i `icons.js`; använd inte emoji. Tider skrivs med `formatTime` (0:21,43) och tickande klockor med `formatClock` (0:21,4) ur `hud.js`.
 
 Enheterna är SI och skalan är riktig RC-skala: bilen är ungefär 0,5 m lång och gravitationen är 11 m/s².
 

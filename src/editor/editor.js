@@ -605,7 +605,7 @@ function injectStyle() {
   st.textContent = `
     #editor { position: fixed; inset: 0; z-index: 30; display: none; grid-template-columns: 200px 1fr 340px; gap: 12px; padding: 12px;
       background: radial-gradient(circle at 50% 30%, #1b2140, #0b0d18 75%); color: #f3f3f0;
-      font-family: "Trebuchet MS", system-ui, sans-serif; font-size: 13px; }
+      font-family: Fredoka, "Trebuchet MS", system-ui, sans-serif; font-weight: 500; font-size: 13px; }
     #editor button { font: inherit; font-weight: 700; color: #f3f3f0; background: #232a52; border: 2px solid #3946c8; border-radius: 7px; padding: 5px 9px; cursor: pointer; }
     #editor button:hover { background: #2f3a75; }
     #editor button:disabled { opacity: .4; cursor: not-allowed; }

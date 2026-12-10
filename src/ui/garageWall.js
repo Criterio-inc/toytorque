@@ -11,6 +11,7 @@ import { CHALLENGE, fmt as fmtChallenge } from '../race/progress.js';
 import { loadRecords } from '../race/records.js';
 import { loadStuntProgress } from '../stunt/stunt.js';
 import { formatTime } from './hud.js';
+import { icon } from './icons.js';
 
 // ---------------------------------------------------------------------------
 // Garaget: en vägg i en leksaksaffär med alla bilar i var sin kartong, tre
@@ -27,7 +28,7 @@ const COLS = 7;
 
 const CSS = `
 #garage { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; overflow: hidden;
-  font-family: "Cooper Black", Futura, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif; font-weight: 700; color: #f4e7c5; user-select: none;
+  font-family: var(--rubrik); font-weight: 400; color: #f4e7c5; user-select: none;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255,236,190,.28), rgba(0,0,0,0) 60%),
     repeating-linear-gradient(90deg, #7a4a26 0 5.5vh, #6d4121 5.5vh 5.8vh, #84522b 5.8vh 11.5vh, #6d4121 11.5vh 11.8vh),
@@ -38,6 +39,8 @@ const CSS = `
 #garage .sign small { display: block; font-size: 1.7vh; letter-spacing: .12vh; text-shadow: none; color: #ffe9a8; text-align: center; }
 #garage .wall { flex: 1; width: min(96vw, 190vh); display: flex; flex-direction: column; justify-content: space-evenly; perspective: 160vh; perspective-origin: 50% 40%; padding-bottom: 1vh; }
 #garage .shelf { position: relative; display: flex; justify-content: space-evenly; align-items: flex-end; transform-style: preserve-3d; padding: 0 1vw 1.5vh; }
+/* Hyllan med den framlyfta kartongen läggs överst, annars skyms faktarutan av hyllan under */
+#garage .shelf:has(.gbox.hover) { z-index: 6; }
 #garage .shelf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5vh; border-radius: .4vh;
   background: linear-gradient(#c58a4a, #8a5a2c 70%, #5c3a1a); box-shadow: 0 1.4vh 1.6vh rgba(0,0,0,.5); }
 #garage .gbox { position: relative; width: min(12.2vw, 22.5vh); aspect-ratio: 5 / 4.1; transform-style: preserve-3d; cursor: pointer;
@@ -53,7 +56,7 @@ const CSS = `
 #garage .gb-win img { position: absolute; left: 50%; top: 52%; width: 112%; transform: translate(-50%, -50%); pointer-events: none; }
 #garage .gb-win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.55) 0 12%, rgba(255,255,255,0) 13% 44%, rgba(255,255,255,.22) 45% 52%, rgba(255,255,255,0) 53%); }
 #garage .gb-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 14%; display: flex; align-items: center; justify-content: space-between; padding: 0 5%;
-  background: #5a2a12; color: #f4e7c5; font-size: max(8px, 1.15vh); letter-spacing: .1vh; font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 700; }
+  background: #5a2a12; color: #f4e7c5; font-size: max(8px, 1.15vh); letter-spacing: .1vh; font-family: var(--text); font-weight: 700; }
 #garage .gb-burst { position: absolute; right: -4%; top: 16%; width: 30%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; text-align: center;
   background: #e03a2a; color: #fff6d8; font-size: 1.25vh; line-height: 1.05; transform: rotate(12deg);
   clip-path: polygon(50% 0, 61% 14%, 79% 7%, 80% 25%, 98% 28%, 88% 43%, 100% 57%, 84% 64%, 88% 82%, 70% 80%, 62% 97%, 50% 84%, 38% 97%, 30% 80%, 12% 82%, 16% 64%, 0 57%, 12% 43%, 2% 28%, 20% 25%, 21% 7%, 39% 14%); }
@@ -69,18 +72,21 @@ const CSS = `
 #garage .gbox.hover .gb-lock { animation: gb-swing .7s ease-out; }
 @keyframes gb-swing { 0% { transform: translate(-50%, -50%) rotate(-22deg); } 40% { transform: translate(-50%, -50%) rotate(10deg); } 70% { transform: translate(-50%, -50%) rotate(-10deg); } 100% { transform: translate(-50%, -50%) rotate(-6deg); } }
 #garage .gb-info { position: absolute; top: -4%; width: 104%; padding: .8vh 1vh .9vh; border-radius: .9vh; background: #f4e7c5; color: #3b2412; opacity: 0; pointer-events: none;
-  font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 400; font-size: max(8.5px, 1.1vh); line-height: 1.3; box-shadow: 0 0 0 .2vh #5a2a12, 0 1vh 1.4vh rgba(0,0,0,.5); transition: opacity .15s; }
+  font-family: var(--text); font-weight: 400; font-size: max(8.5px, 1.1vh); line-height: 1.3; box-shadow: 0 0 0 .2vh #5a2a12, 0 1vh 1.4vh rgba(0,0,0,.5); transition: opacity .15s; }
 #garage .gbox.right .gb-info { left: 104%; }
 #garage .gbox.left .gb-info { right: 104%; }
 #garage .gbox.hover .gb-info { opacity: 1; }
-#garage .gb-info h4 { margin: 0 0 .2vh; font: 700 1.45vh "Cooper Black", Futura, "Arial Rounded MT Bold", sans-serif; color: #c8342c; }
+#garage .gb-info h4 { margin: 0 0 .2vh; font: 400 1.6vh var(--rubrik); color: #c8342c; }
+#garage .gb-info h4 svg { width: 1em; height: 1em; vertical-align: -.12em; }
 #garage .gb-info .meta { color: #7a4a26; font-weight: 700; }
 #garage .gb-info .req { margin: .5vh 0; padding: .45vh .7vh; background: #5a2a12; color: #ffe9a8; border-radius: .5vh; font-weight: 700; }
 #garage .gb-info .bar { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: .6vh; margin-top: .3vh; }
-#garage .gb-info .bar i { display: block; height: .7vh; border-radius: .5vh; background: #d9c69a; overflow: hidden; }
-#garage .gb-info .bar i b { display: block; height: 100%; background: #2f8a85; }
+#garage .gb-info .bar i { display: block; position: relative; height: .7vh; border-radius: .5vh; background: #d9c69a; }
+#garage .gb-info .bar i u { position: absolute; top: -.3vh; bottom: -.3vh; width: .3vh; margin-left: -.15vh; background: #3b2412; border-radius: .2vh; }
+#garage .gb-info .jmf { margin-top: .4vh; color: #7a4a26; }
+#garage .gb-info .bar i b { display: block; height: 100%; border-radius: .5vh; background: #2f8a85; }
 #garage .gb-info .bar.hard i b { background: #d9622b; }
-#garage .trophies { display: flex; align-items: center; gap: .8vh; margin-top: 1.6vh; font: 700 1.5vh "Trebuchet MS", system-ui, sans-serif; color: #ffe9a8; }
+#garage .trophies { display: flex; align-items: center; gap: .8vh; margin-top: 1.6vh; font: 700 1.5vh var(--text); color: #ffe9a8; }
 #garage .trophies b { margin-right: .6vh; letter-spacing: .1vh; text-transform: uppercase; }
 #garage .trophies span { padding: .35vh 1.1vh .45vh; border-radius: .4vh; background: rgba(0,0,0,.28); color: rgba(255,233,168,.55); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); padding-bottom: 1vh; }
 #garage .trophies span.won { background: var(--t); color: #fff6d8; text-shadow: 0 .15vh 0 rgba(0,0,0,.6); box-shadow: inset 0 0 0 .2vh rgba(255,246,216,.6); }
@@ -88,19 +94,21 @@ const CSS = `
 #garage .trophies b + b, #garage .trophies span + b { margin-left: 1.6vh; }
 #garage .trophies span.tt { cursor: pointer; clip-path: none; padding-bottom: .45vh; border-radius: 1vh; background: #2f8a85; color: #fff6d8; }
 #garage .times { position: absolute; right: 2vw; top: 13vh; z-index: 8; display: none; padding: 1.2vh 1.8vh 1.4vh; border-radius: 1.2vh; background: #f4e7c5; color: #3b2412;
-  font: 400 max(12px, 1.6vh) "Trebuchet MS", system-ui, sans-serif; box-shadow: 0 0 0 .3vh #5a2a12, 0 1.4vh 2.4vh rgba(0,0,0,.55); }
+  font: 400 max(12px, 1.6vh) var(--text); box-shadow: 0 0 0 .3vh #5a2a12, 0 1.4vh 2.4vh rgba(0,0,0,.55); }
 #garage .times.on { display: block; }
 #garage .times h4 { margin: 0 0 .6vh; font-size: 1.25em; }
 #garage .times td { padding: .15vh 1vh .15vh 0; font-variant-numeric: tabular-nums; }
 #garage .times td:first-child { font-weight: 700; }
 #garage .times .ok { color: #2f8a3a; font-weight: 700; }
-#garage .hint { padding: .9vh 2.4vh 1.6vh; font: 700 1.7vh "Trebuchet MS", system-ui, sans-serif; color: #ffe9a8; text-shadow: 0 .2vh 0 rgba(0,0,0,.5); }
+#garage .hint { padding: .9vh 2.4vh 1.6vh; font: 700 1.7vh var(--text); color: #ffe9a8; text-shadow: 0 .2vh 0 rgba(0,0,0,.5); }
 `;
 
 // Hänglås i mässing, eget ritat
 const LOCK = `<svg viewBox="0 0 64 80" xmlns="http://www.w3.org/2000/svg"><path d="M16 36V24a16 16 0 0 1 32 0v12" fill="none" stroke="#c9ccd2" stroke-width="8" stroke-linecap="round"/><path d="M16 36V24a16 16 0 0 1 32 0v12" fill="none" stroke="#6c7078" stroke-width="2"/><rect x="6" y="34" width="52" height="42" rx="7" fill="#e2a52b" stroke="#5a3a12" stroke-width="3"/><rect x="10" y="38" width="44" height="8" rx="3" fill="#f6cf6a"/><circle cx="32" cy="54" r="6" fill="#5a3a12"/><path d="M29 56h6l2 12h-10z" fill="#5a3a12"/></svg>`;
 
-const bar = (label, v, cls = '') => `<div class="bar ${cls}"><span>${label}</span><i><b style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></b></i></div>`;
+// ref är samma värde för den bil som är vald just nu: ett streck på stapeln att jämföra mot
+const pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+const bar = (label, v, cls = '', ref = null) => `<div class="bar ${cls}"><span>${label}</span><i><b style="width:${pct(v)}%"></b>${ref == null ? '' : `<u style="left:${pct(ref)}%"></u>`}</i></div>`;
 
 export class GarageWall {
   constructor(game) {
@@ -178,13 +186,17 @@ export class GarageWall {
 
   _build() {
     const levelName = (id) => this.game.levels.find((l) => l.id === id)?.name ?? id;
+    const mineId = this.sel[this.field] ?? this.sel.carId;
     const box = (id, i) => {
       const d = CARS[id], open = isCarUnlocked(id), secret = !open && d.secret, s = carStats(d);
       const name = secret ? '???' : d.name;
+      // Staplarna får ett streck där den valda bilen ligger, så att två bilar går att jämföra utan att minnas siffror
+      const m = id !== mineId && CARS[mineId] ? carStats(CARS[mineId]) : null;
+      const cmp = m ? `<div class="jmf">Strecket visar ${CARS[mineId].name}, bilen du har vald.</div>` : '';
       const info = open
         ? `<h4>${d.name}</h4><div class="meta">${d.cls} · ${d.engine === 'Glow' ? 'Glow (nitro)' : 'El'} · ${d.drive}${d.assist ? ' · körhjälp' : ''}</div>
-           ${d.desc ? `<div>${d.desc}</div>` : ''}${bar('Fart', s.fart)}${bar('Acceleration', s.acc)}${bar('Grepp', s.grepp)}${bar('Vikt', s.vikt)}${bar('Svårighet', s.svar, 'hard')}`
-        : `<h4>🔒 ${name}</h4><div class="meta">${d.cls}${secret ? ' · hemlig bil' : ` · ${d.engine === 'Glow' ? 'Glow (nitro)' : 'El'} · ${d.drive}`}</div>
+           ${d.desc ? `<div>${d.desc}</div>` : ''}${bar('Fart', s.fart, '', m?.fart)}${bar('Acceleration', s.acc, '', m?.acc)}${bar('Grepp', s.grepp, '', m?.grepp)}${bar('Vikt', s.vikt, '', m?.vikt)}${bar('Svårighet', s.svar, 'hard', m?.svar)}${cmp}`
+        : `<h4>${icon('las')} ${name}</h4><div class="meta">${d.cls}${secret ? ' · hemlig bil' : ` · ${d.engine === 'Glow' ? 'Glow (nitro)' : 'El'} · ${d.drive}`}</div>
            <div class="req">${unlockHint(id, levelName)}</div>${secret ? '' : `${d.desc ? `<div>${d.desc}</div>` : ''}${bar('Fart', s.fart)}${bar('Acceleration', s.acc)}${bar('Svårighet', s.svar, 'hard')}`}`;
       return `<div class="gbox ${i % COLS < 4 ? 'right' : 'left'}${open ? '' : ' locked'}${secret ? ' secret' : ''}${id === (this.sel[this.field] ?? this.sel.carId) ? ' mine' : ''}" data-i="${i}" style="--c:${CLASS_COLOR[d.cls] || '#888'};--dx:${((3 - (i % COLS)) * 1.3).toFixed(1)}vw;--dy:${((1 - Math.floor(i / COLS)) * 3.5).toFixed(1)}vh">
         <div class="gb-card"><div class="gb-rays"></div><div class="gb-dots"></div>
