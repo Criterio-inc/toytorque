@@ -508,12 +508,12 @@ for (const level of FIELD_LEVELS) {
     `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}, bilsteg upp-och-ner ${upside}`);
 }
 
-// 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet; dit
-// är det en bit (2026-12-06: 29 på tretton banor i hela sviten, 38 när fälttestet körs ensamt,
-// eftersom slumpföljden skiljer; F-116). Summan får inte växa: den som gör
-// datorförarna sämre på en bana ska märka det här, även om banan håller sig under tio.
+// 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet. Läget
+// 2026-12-10 är 20 på tretton banor i hela sviten (29 före rättningen av datorförarnas regel
+// för att köra bredvid vägen, F-116). Summan får inte växa: den som gör datorförarna sämre på
+// en bana ska märka det här, även om banan håller sig under tio.
 if (fieldRuns === FIELD_LEVELS.length) {
-  check('Fält: återsättningar totalt', fieldResets <= 45, `${fieldResets} på ${fieldRuns} banor (spärr 45, mål 0)`);
+  check('Fält: återsättningar totalt', fieldResets <= 26, `${fieldResets} på ${fieldRuns} banor (spärr 26, mål 0)`);
 }
 
 // 10. Vapenkaos: 8 datorförare med vapen ska fortfarande gå i mål
@@ -661,7 +661,7 @@ if (!only || only === 'genvag') {
     ...level,
     track: { ...level.track, shortcuts: (level.track.shortcuts || []).map((sc, j) => ({ ...sc, ai: j === k ? 1 : 0 })) },
   });
-  const runSc = (level) => {
+  const runSc = (level, skill = 0.95) => {
     const world = createWorld(RAPIER);
     const lvl = buildLevel({ world, RAPIER, level });
     const T = lvl.track;
@@ -669,7 +669,7 @@ if (!only || only === 'genvag') {
     const g = T.gridSlot(0);
     const car = new Vehicle(world, RAPIER, CARS.raketen, { ...g, y: g.y + 0.2 });
     const racer = race.addRacer(car, { isPlayer: true });
-    const ai = new AiDriver(T, { skill: 0.95 });
+    const ai = new AiDriver(T, { skill });
     let t = 0, took = 0, resets = 0;
     for (; t < 150 && race.state !== 'finished'; t += STEP) {
       const had = !!ai.sc;
@@ -681,12 +681,19 @@ if (!only || only === 'genvag') {
     }
     return { done: race.state === 'finished', time: race.time, took, resets, cps: T.checkpoints.length };
   };
+  // Tre förare med lite olika skicklighet och medianen av deras tider. En enda körning slog
+  // om av minsta ändring i bandatan (garagegenvägen på Kvarteret har tre sekunders marginal
+  // nerför en brant backe), och ett test som slår om av slumpen litar ingen på.
+  const SKILLS = [0.93, 0.95, 0.97];
+  const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
+  const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
   for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [supermarket, ['hyllorna']], [lagret, ['facket']]]) {
-    const base = runSc(withChance(level, -1));
+    const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
-      const r = runSc(withChance(level, k));
-      check(`Genväg ${level.name} ${name}`, base.done && r.done && r.took >= 2 && r.time < base.time && r.resets === 0,
-        `utan ${base.time.toFixed(1)} s (${base.resets} återsättn.), med genväg ${r.time.toFixed(1)} s, tog genvägen ${r.took} ggr, återsättningar ${r.resets}, checkpoints ${r.cps}`);
+      const rs = runs(withChance(level, k)), r = median(rs);
+      const resets = rs.reduce((a, x) => a + x.resets, 0);
+      check(`Genväg ${level.name} ${name}`, bases.every((x) => x.done) && rs.every((x) => x.done && x.took >= 2) && r.time < base.time && resets <= 1,
+        `median av tre: utan ${base.time.toFixed(1)} s, med genväg ${r.time.toFixed(1)} s (${rs.map((x) => x.time.toFixed(1)).join(', ')}), återsättningar ${resets}, checkpoints ${r.cps}`);
     });
   }
 }
