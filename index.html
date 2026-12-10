@@ -153,6 +153,9 @@
         transition: opacity .6s;
       }
       #help.hidden { opacity: 0; }
+      #help .gp { display: none; }
+      #help.pad .kb { display: none; }
+      #help.pad .gp { display: inline; }
       #help kbd { display: inline-block; background: rgba(255,255,255,.14); border-radius: .5vh; padding: 0 .7vh; font-family: ui-monospace, monospace; }
 
       /* Menyerna */
@@ -295,9 +298,10 @@
         <div id="results"></div>
       </div>
       <div id="help">
-        <kbd>W</kbd><kbd>S</kbd> gas / broms–back &nbsp; <kbd>A</kbd><kbd>D</kbd> styr &nbsp;
+        <span class="kb"><kbd>W</kbd><kbd>S</kbd> gas / broms–back &nbsp; <kbd>A</kbd><kbd>D</kbd> styr &nbsp;
         <kbd>Mellanslag</kbd>/<kbd>E</kbd> vapen &nbsp; <kbd>Q</kbd> turbo &nbsp; <kbd>B</kbd> spola tillbaka &nbsp; <kbd>M</kbd> karta &nbsp; <kbd>F</kbd> tillbaka på vägen &nbsp; <kbd>R</kbd> senaste punkten<br />
-        <kbd>C</kbd> kamera &nbsp; <kbd>Esc</kbd> paus (starta om, avsluta) &nbsp; <kbd>H</kbd> hjälp
+        <kbd>C</kbd> kamera &nbsp; <kbd>Esc</kbd> paus (starta om, avsluta) &nbsp; <kbd>H</kbd> hjälp</span>
+        <span class="gp"><kbd>Höger avtryckare</kbd> gas &nbsp; <kbd>Vänster avtryckare</kbd> broms–back &nbsp; <kbd>Spaken</kbd> styr &nbsp; <kbd>A</kbd> vapen &nbsp; <kbd>X</kbd> turbo &nbsp; <kbd>RB</kbd> spola tillbaka<br /><kbd>B</kbd> tillbaka på vägen &nbsp; <kbd>Y</kbd> senaste punkten &nbsp; <kbd>LB</kbd> kamera &nbsp; <kbd>Start</kbd> paus</span>
       </div>
     </div>
     <div id="loading">TOYTORQUE · LADDAR…</div>

@@ -6,6 +6,11 @@ import { CarModel } from '../vehicle/carModel.js';
 import { CARS, CAR_ORDER, carStats } from '../vehicle/carDefs.js';
 import { isCarUnlocked, unlockHint, progressSummary } from '../race/progress.js';
 import { RIVALS, loadRivals } from '../race/rivals.js';
+import { CUPS } from '../race/championship.js';
+import { CHALLENGE, fmt as fmtChallenge } from '../race/progress.js';
+import { loadRecords } from '../race/records.js';
+import { loadStuntProgress } from '../stunt/stunt.js';
+import { formatTime } from './hud.js';
 
 // ---------------------------------------------------------------------------
 // Garaget: en vägg i en leksaksaffär med alla bilar i var sin kartong, tre
@@ -79,6 +84,16 @@ const CSS = `
 #garage .trophies b { margin-right: .6vh; letter-spacing: .1vh; text-transform: uppercase; }
 #garage .trophies span { padding: .35vh 1.1vh .45vh; border-radius: .4vh; background: rgba(0,0,0,.28); color: rgba(255,233,168,.55); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); padding-bottom: 1vh; }
 #garage .trophies span.won { background: var(--t); color: #fff6d8; text-shadow: 0 .15vh 0 rgba(0,0,0,.6); box-shadow: inset 0 0 0 .2vh rgba(255,246,216,.6); }
+#garage .trophies.row2 { margin-top: .7vh; }
+#garage .trophies b + b, #garage .trophies span + b { margin-left: 1.6vh; }
+#garage .trophies span.tt { cursor: pointer; clip-path: none; padding-bottom: .45vh; border-radius: 1vh; background: #2f8a85; color: #fff6d8; }
+#garage .times { position: absolute; right: 2vw; top: 13vh; z-index: 8; display: none; padding: 1.2vh 1.8vh 1.4vh; border-radius: 1.2vh; background: #f4e7c5; color: #3b2412;
+  font: 400 max(12px, 1.6vh) "Trebuchet MS", system-ui, sans-serif; box-shadow: 0 0 0 .3vh #5a2a12, 0 1.4vh 2.4vh rgba(0,0,0,.55); }
+#garage .times.on { display: block; }
+#garage .times h4 { margin: 0 0 .6vh; font-size: 1.25em; }
+#garage .times td { padding: .15vh 1vh .15vh 0; font-variant-numeric: tabular-nums; }
+#garage .times td:first-child { font-weight: 700; }
+#garage .times .ok { color: #2f8a3a; font-weight: 700; }
 #garage .hint { padding: .9vh 2.4vh 1.6vh; font: 700 1.7vh "Trebuchet MS", system-ui, sans-serif; color: #ffe9a8; text-shadow: 0 .2vh 0 rgba(0,0,0,.5); }
 `;
 
@@ -188,10 +203,23 @@ export class GarageWall {
     const trophies = RIVALS.map((r) => (beaten.includes(r.id)
       ? `<span class="won" style="--t:#${r.colors.body.toString(16).padStart(6, '0')}">★ ${r.name}</span>`
       : '<span>?</span>')).join('');
-    this.el.innerHTML = `<div class="sign">★ ${this.opts.title || 'BILHYLLAN'} ★<small>${progressSummary().carsUnlocked} av ${CAR_ORDER.length} bilar upplåsta</small></div>
+    // Samlingen: allt som går att vinna visas här, på ett ställe (cuper, stjärnor, utmaningstider, banrekord)
+    const sum = progressSummary(), stunt = loadStuntProgress(), recs = loadRecords();
+    const CUP_COLOR = { brons: '#b5651d', silver: '#8e9aa6', guld: '#d4a017', platina: '#5fb8c9' };
+    const cups = CUPS.map((c) => (sum.won.includes(c.id) ? `<span class="won" style="--t:${CUP_COLOR[c.id] || '#d9622b'}">★ ${c.name}</span>` : `<span>${c.name}</span>`)).join('');
+    const levels = this.game.levels;
+    const nRec = levels.filter((l) => recs[l.id] && recs[l.id].layout === (l.layout ?? 1)).length;
+    const timeRows = levels.map((l) => {
+      const r = recs[l.id], ok = r && r.layout === (l.layout ?? 1), beaten = sum.ttLevels.includes(l.id);
+      return `<tr><td>${l.name}</td><td>${ok ? formatTime(r.lap) : 'inget rekord'}</td><td>utmaning ${CHALLENGE[l.id] != null ? fmtChallenge(CHALLENGE[l.id]) : '–'}</td><td class="${beaten ? 'ok' : ''}">${beaten ? '★ slagen' : ''}</td></tr>`;
+    }).join('');
+    this.el.innerHTML = `<div class="sign">★ ${this.opts.title || 'BILHYLLAN'} ★<small>${sum.carsUnlocked} av ${CAR_ORDER.length} bilar upplåsta</small></div>
       <div class="trophies"><b>Slagna rivaler</b>${trophies}</div>
+      <div class="trophies row2"><b>Cuper</b>${cups}<b>Stuntstjärnor</b><span class="${stunt.stars.length ? 'won' : ''}" style="--t:#d4a017">★ ${stunt.stars.length}/20</span><b>Tider</b><span class="tt" title="Visa banornas tider">utmaningar ${sum.ttBeaten}/${sum.ttTotal} · rekord ${nRec}/${levels.length} · T</span></div>
+      <div class="times${this.showTimes ? ' on' : ''}"><h4>Banornas tider</h4><table>${timeRows}</table></div>
       <div class="wall">${rows.map((r) => `<div class="shelf">${r}</div>`).join('')}</div>
       <div class="hint">${this.opts.note ? `${this.opts.note}<br>` : ''}För musen över en kartong · ${this.opts.onPick ? 'klicka eller tryck Enter för att köra med bilen' : 'klicka eller tryck Enter för att välja bilen'} · Esc tillbaka</div>`;
+    this.el.querySelector('.trophies .tt')?.addEventListener('click', () => this._toggleTimes());
     this.boxes = [...this.el.querySelectorAll('.gbox')];
     this.boxes.forEach((b, i) => {
       b.addEventListener('mouseenter', () => this._focus(i, false));
@@ -218,6 +246,12 @@ export class GarageWall {
     if (this.opts.onPick) { this.isOpen = false; this.el.classList.remove('on'); this.opts.onPick(); }
   }
 
+  // Tabellen med banornas rekord och utmaningstider (T, eller klick på knappen)
+  _toggleTimes() {
+    this.showTimes = !this.showTimes;
+    this.el.querySelector('.times')?.classList.toggle('on', this.showTimes);
+  }
+
   // Handkontrollen (input/padNav.js): samma som tangenterna
   nav(name) {
     const code = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter', start: 'Enter', back: 'Escape' }[name];
@@ -232,6 +266,7 @@ export class GarageWall {
     else if (code === 'ArrowUp' || code === 'KeyW') this._focus((i - COLS + n) % n);
     else if (code === 'ArrowDown' || code === 'KeyS') this._focus((i + COLS) % n);
     else if (code === 'Enter' || code === 'Space') this._pick();
+    else if (code === 'KeyT') this._toggleTimes();
     else if (code === 'Escape' || code === 'Backspace') this.close();
     else return false;
     return true;

@@ -6,7 +6,7 @@ import { isCarUnlocked, isCupOpen, progressSummary } from '../race/progress.js';
 import { loadStuntProgress } from '../stunt/stunt.js';
 import { TrackEditor } from '../editor/editor.js';
 import { PadNav } from '../input/padNav.js';
-import { LOGO_SVG, DIFF, KEY_NAV, assistOf, loadSettings, saveSettings } from './menuParts.js';
+import { LOGO_SVG, DIFF, KEY_NAV, assistOf, loadSettings, saveSettings, realDifficulty } from './menuParts.js';
 import * as Pk from './menuPick.js';
 import * as R from './menuResults.js';
 import * as O from './menuOptions.js';
@@ -22,7 +22,7 @@ export class Menu {
   constructor(game) {
     this.game = game;
     this.levels = game.levels;
-    this.settings = { difficulty: 'normal', laps: 3, opponents: 7, weapons: true, gfx: 'auto', assist: 'normal', ...loadSettings() };
+    this.settings = { difficulty: 'auto', laps: 3, opponents: 7, weapons: true, gfx: 'auto', assist: 'normal', ...loadSettings() }; // ny spelare: svårighet Auto, som börjar på Lätt
     game.setAssist(assistOf(this.settings.assist));
     if (this.settings.evening) game.evening = true; // ?kvall=1 i adressen gäller annars
     game.setGraphics(this.settings.gfx);
@@ -134,6 +134,7 @@ export class Menu {
     if (!this.open) return;
     const name = KEY_NAV[e.code];
     if (!name) return;
+    this._device('keys');
     this._nav(name);
     e.preventDefault();
     // Samma tangenttryck får inte nå banbyggaren som just öppnades (Enter la annars en bit)
@@ -154,13 +155,21 @@ export class Menu {
     else if (name === 'back') { if (this.screen.onBack) this.screen.onBack(); else if (this.stack.length) this.back(); }
   }
 
+  // Hjälpraden längst ner visar knapparna på det som användes sist
+  _device(dev) {
+    if (this.device === dev) return;
+    this.device = dev;
+    if (this.open) this.render();
+  }
+
   // Handkontrollens menykommandon går till den som har skärmen just nu. Utan
   // meny pausar Start loppet, via spelets vanliga knappväg.
   _padEvent(ev) {
     const g = this.game;
     if (this.editor?.isOpen) return;
+    this._device('pad');
     if (this.wall?.isOpen) this.wall.nav(ev);
-    else if (g.replaying) g.replay?.nav(ev);
+    else if (g.replaying && !g.replay?.background) g.replay?.nav(ev);
     else if (this.open) this._nav(ev);
     else if (ev === 'start' && performance.now() >= this.swallowUntil) g.input.queue.push('pause');
   }
@@ -197,6 +206,8 @@ export class Menu {
         this._finishAt = 0;
         this.stack = [];
         this.go(this.flow === 'cup' ? this.cupResultScreen() : this.flow === 'rival' ? this.rivalResultScreen() : this.resultScreen(), { replace: true });
+        // Loppet du just körde rullar som film bakom resultatet
+        g.startReplay(null, { background: true });
       }
     }
   }
@@ -304,7 +315,7 @@ export class Menu {
     this.hide();
     this.game.raceInfo = { mode: players === 2 ? 'Två spelare' : 'Enkelt lopp' };
     this._remember();
-    this.game.setup({ mode: 'race', level: this.sel.level, carId: this.sel.carId, carId2: this.sel.carId2, players, opponents: s.opponents, difficulty: s.difficulty, laps: s.laps, weapons: s.weapons });
+    this.game.setup({ mode: 'race', level: this.sel.level, carId: this.sel.carId, carId2: this.sel.carId2, players, opponents: s.opponents, difficulty: realDifficulty(s), laps: s.laps, weapons: s.weapons });
     this.game.audio?.playMusic?.(this.sel.level);
     this._swallow();
   }
@@ -386,7 +397,7 @@ export class Menu {
     this.stack = [];
     this.hide();
     if (mode === 'timetrial') this.game.setup({ mode, level, carId: this.sel.carId, laps: s.laps, weapons: false });
-    else this.game.setup({ mode: 'race', level, carId: this.sel.carId, opponents: s.opponents, difficulty: s.difficulty, laps: s.laps, weapons: s.weapons });
+    else this.game.setup({ mode: 'race', level, carId: this.sel.carId, opponents: s.opponents, difficulty: realDifficulty(s), laps: s.laps, weapons: s.weapons });
     this.game.audio?.playMusic?.(level.music);
     this._swallow();
   }
@@ -414,9 +425,15 @@ export class Menu {
   _replayItem(getScreen) { return R.replayItem(this, getScreen); }
   optionsScreen() { return O.optionsScreen(this); }
   pauseScreen() { return O.pauseScreen(this); }
-  progressScreen() { return O.progressScreen(this); }
   aboutScreen() { return O.aboutScreen(this); }
   confirmScreen(...a) { return O.confirmScreen(this, ...a); }
+
+  // Hjälpraden med handkontrollens knappar när den användes sist
+  _hint(s) {
+    const h = s.hint || '';
+    if (this.device !== 'pad') return h;
+    return h.replace(/↑↓/g, 'Styrkors').replace(/◀▶/g, 'vänster/höger').replace(/Enter/g, 'A').replace(/Esc/g, 'B');
+  }
 
   // --- Rita -----------------------------------------------------------------------
   render() {
@@ -443,7 +460,7 @@ export class Menu {
       set(q('.sub'), s.sub);
       bind = set(q('ul'), rows);
       set(q('.side'), side);
-      set(q('.hintbar'), s.hint || '');
+      set(q('.hintbar'), this._hint(s));
       this._hintShown = s.hint;
     } else {
       this.el.innerHTML = `
@@ -453,10 +470,10 @@ export class Menu {
         <ul>${rows}</ul>
       </div>
       ${side != null ? `<div class="side">${side}</div>` : ''}
-      <div class="hintbar">${s.hint || ''}</div>`;
+      <div class="hintbar">${this._hint(s)}</div>`;
       this._drawn = s;
       this._hintShown = s.hint;
-      for (const [sel, html] of [['.logo', s.title], ['.sub', s.sub], ['ul', rows], ['.side', side], ['.hintbar', s.hint || '']]) { const el = q(sel); if (el) el._h = html; }
+      for (const [sel, html] of [['.logo', s.title], ['.sub', s.sub], ['ul', rows], ['.side', side], ['.hintbar', this._hint(s)]]) { const el = q(sel); if (el) el._h = html; }
     }
     if (!bind) return;
     this.el.querySelectorAll('li[data-i]').forEach((li) => {

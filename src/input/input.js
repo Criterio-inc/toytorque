@@ -20,7 +20,9 @@ export class Input {
     this.queue = [];
     this.override = null; // för test: sätt controls direkt
     this._padPrev = {};
+    this.lastDevice = 'keys'; // 'keys' eller 'pad': hjälptexterna visar det som användes sist
     target.addEventListener('keydown', (e) => {
+      this.lastDevice = 'keys';
       if (BLOCK.has(e.code)) e.preventDefault();
       this.keys.add(e.code); // även vid upprepning: hållen tangent efter fokusbyte
       if (e.repeat) return;
@@ -55,6 +57,7 @@ export class Input {
       if (Math.abs(ax) > 0.12) steer = -ax;
       const rt = pad.buttons[7]?.value || 0, lt = pad.buttons[6]?.value || 0;
       if (rt > 0.05 || lt > 0.05) throttle = rt - lt;
+      if (scheme !== 'p2' && (Math.abs(ax) > 0.3 || rt > 0.3 || lt > 0.3)) this.lastDevice = 'pad';
     }
     return { throttle, steer };
   }
@@ -76,7 +79,7 @@ export class Input {
       for (const [b, a] of Object.entries(map)) {
         if (n === 1 && a === 'camera') continue; // spelare 2 har ingen egen kameraväxling
         const down = !!pad.buttons[b]?.pressed;
-        if (down && !prev[b]) this.queue.push(n ? a + '2' : a);
+        if (down && !prev[b]) { this.queue.push(n ? a + '2' : a); if (!n) this.lastDevice = 'pad'; }
         prev[b] = down;
       }
     }

@@ -184,6 +184,9 @@ export class Hud {
 
   showHelp(t) { this.helpTimer = t; this.cache.help = undefined; }
 
+  // Hjälprutan visar handkontrollens knappar när den användes sist, annars tangenterna
+  setDevice(dev) { this.set('device', dev, (v) => this.el.help.classList.toggle('pad', v === 'pad')); }
+
   toggleHelp() { this.helpTimer = this.el.help.classList.contains('hidden') ? 1e9 : 0; }
 
   update(dt, { race, racer, vehicle, racers }) {

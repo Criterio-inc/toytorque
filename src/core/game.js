@@ -124,7 +124,10 @@ export class Game {
     this.shakeOn = true; // Inställningar: Skakning
     this.juice = new Juice(this); // gnistor, kameraskak, slow motion, konfetti
     // --- Stuntbonus: etikett för spelare 1 ---
-    this.events.on('stunt', (d) => { if (d.car === this.p1) this.hud.stuntPop(d.label, d.gain); });
+    this.events.on('stunt', (d) => {
+      if (d.car === this.p1) this.hud.stuntPop(d.label, d.gain);
+      else if (d.car === this.p2) { this.p2.popLabel = d.label; this.p2.popUntil = performance.now() + 1500; }
+    });
     this.events.on('rewind', (d) => { if (d.car === this.p1) this.hud.rewind(d); else if (d.car === this.p2) this.p2.rewindLeft = d.left; });
     this.input = new Input();
     this.hud = new Hud();
@@ -146,6 +149,7 @@ export class Game {
 
   // Starta ett nytt lopp / läge. cfg: { level, carId, opponents, difficulty, laps, weapons, mode }
   setup(cfg = {}) {
+    if (this.replaying && this.replay?.background) this.replay.end(); // reprisen bakom resultatskärmen avslutas innan världen byggs om
     if (cfg.level) {
       const all = [...this.levels, ...this.extraLevels];
       this.levelDef = (typeof cfg.level === 'object' ? cfg.level : all.find((l) => l.id === cfg.level)) || this.levelDef;
@@ -202,7 +206,7 @@ export class Game {
     const s = G.times.sort((a, b) => a - b), p95 = s[Math.floor(s.length * 0.95)] * 1000;
     G.times = []; G.t = 0;
     if (p95 > 25 && this.gfxTier < 2) this._gfxStep(1);
-    else if (p95 < 18 && this.gfxTier > 0) { if (++G.good >= 3) this._gfxStep(-1); } // 16,7 ms är en hel bildruta vid 60 Hz
+    else if (p95 < 18 && this.gfxTier > 0 && !this._gfxNoUp) { if (++G.good >= 3) this._gfxStep(-1); } // 16,7 ms är en hel bildruta vid 60 Hz
     else G.good = 0;
   }
 
@@ -211,6 +215,10 @@ export class Game {
     if (t === 1 && !this.post.lookAo) t += d; // steg 1 ändrar inget där hörnskuggorna redan är av
     t = Math.max(0, Math.min(2, t));
     if (t === this.gfxTier) return;
+    // Höjdes nivån nyss och måste sänkas igen klarar datorn inte den högre nivån på den här
+    // banan: då prövas ingen ny höjning förrän banan byts, annars pendlar bilden var femtonde sekund
+    if (d < 0) this._gfxUpAt = performance.now();
+    else if (performance.now() - (this._gfxUpAt ?? -1e9) < 20000) this._gfxNoUp = true;
     this._applyTier(t);
     if (d > 0) this.hud.message('Grafiken sänks för jämnare bild', { time: 1.5 });
   }
@@ -223,36 +231,65 @@ export class Game {
   }
 
   _buildWorld(carId) {
+    // Gamla grupper kasseras först när både den förra och den nya förkompileringen är klara
+    // (se slutet av funktionen). three.js pollar materialen i en timer, och ett kasserat
+    // material där kastar. Den förra pollar den gamla gruppens material; den nya kan polla
+    // material som den gamla gruppen delar med den nya (bilar, effekter) men som nästa
+    // snabba banbyte inte längre har i scenen.
+    const prevCompiling = this._compiling, olds = [];
+    const later = (group) => olds.push(group);
+    // Loppets egna saker (bilar, sladdspår, damm, vapen, startljus, stjärnor) ligger i
+    // raceGroup och byts vid varje lopp. Miljön ligger i levelGroup och kan stå kvar.
+    if (this.raceGroup) { this.scene.remove(this.raceGroup); later(this.raceGroup); }
     // Ny fysikvärld varje gång (enkelt och utan läckor mellan lopp)
     if (this.world) this.world.free();
-    if (this.levelGroup) {
-      this.scene.remove(this.levelGroup);
-      // Materialen kasseras först när förkompileringen av dem är klar. three.js
-      // pollar dem i en timer, och ett redan kasserat material gav ett fel i
-      // konsolen vid varje banbyte (och avbröt förkompileringen av nästa bana).
-      const old = this.levelGroup;
-      (this._compiling ?? Promise.resolve()).then(() => disposeGroup(old, this.scene));
-    }
     this.world = createWorld(this.RAPIER);
-
-    this.levelGroup = new THREE.Group();
-    this.scene.add(this.levelGroup);
     const L = this.evening && this.levelDef.evening ? evening(this.levelDef) : this.levelDef;
-    this.level = buildLevel({ scene: this.levelGroup, world: this.world, RAPIER: this.RAPIER, level: L });
-    this.scene.background?.isTexture && this.scene.background.dispose();
-    this.scene.background = L.skyGradient ? makeSkyTexture(L.skyGradient) : new THREE.Color(L.sky);
-    this.scene.fog = new THREE.Fog(L.fog.color ?? L.sky, L.fog.near, L.fog.far);
-    // Himmelskupol med moln och sol (utomhusbanor som ber om det)
-    this.sky = L.skyDome ? makeSkyDome({ haze: L.fog.color ?? L.sky, ...L.skyDome }, L.lighting?.sun?.offset, L.lighting?.sun?.color) : null;
-    if (this.sky) this.levelGroup.add(this.sky);
-    applyLighting(this, L.lighting || {});
+    const key = L === this.levelDef ? 'dag' : 'kväll';
+
+    // Samma bana som redan står byggd (Kör igen, eller loppet startar på banan som visas
+    // bakom banvalet): miljön står kvar och bara fysiken byggs om. Det tar en tredjedel av
+    // tiden på Kvarteret och nästan ingen tid alls inomhus. Lösa föremål får sina nya
+    // kroppar; stämmer inte antalet byggs allt om som vanligt.
+    let reused = false;
+    if (this.levelGroup && this.level && this._builtDef === this.levelDef && this._builtKey === key) {
+      const lvl = buildLevel({ scene: null, world: this.world, RAPIER: this.RAPIER, level: L });
+      if (lvl.props.length === this.level.props.length) {
+        lvl.props.forEach((pr, i) => { pr.mesh = this.level.props[i].mesh; if (pr.mesh) pr.mesh.visible = true; });
+        lvl.trackGroup = this.level.trackGroup;
+        this.level = lvl;
+        reused = true;
+      } else {
+        this.world.free();
+        this.world = createWorld(this.RAPIER);
+      }
+    }
+    if (!reused) {
+      if (this.levelGroup) { this.scene.remove(this.levelGroup); later(this.levelGroup); }
+      this.levelGroup = new THREE.Group();
+      this.scene.add(this.levelGroup);
+      this.level = buildLevel({ scene: this.levelGroup, world: this.world, RAPIER: this.RAPIER, level: L });
+      this.scene.background?.isTexture && this.scene.background.dispose();
+      this.scene.background = L.skyGradient ? makeSkyTexture(L.skyGradient) : new THREE.Color(L.sky);
+      this.scene.fog = new THREE.Fog(L.fog.color ?? L.sky, L.fog.near, L.fog.far);
+      // Himmelskupol med moln och sol (utomhusbanor som ber om det)
+      this.sky = L.skyDome ? makeSkyDome({ haze: L.fog.color ?? L.sky, ...L.skyDome }, L.lighting?.sun?.offset, L.lighting?.sun?.color) : null;
+      if (this.sky) this.levelGroup.add(this.sky);
+      applyLighting(this, L.lighting || {});
+      this.post.setLook(L.look || {});
+      this._builtDef = this.levelDef;
+      this._builtKey = key;
+      this._gfxNoUp = false; // ny bana: grafiknivån får prövas uppåt igen
+    }
+    this.reusedLevel = reused; // för felsökning och mätning
     this.track = this.level.track;
     this.trackGroup = this.level.trackGroup;
+    this.raceGroup = new THREE.Group();
+    this.scene.add(this.raceGroup);
 
-    this.skids = new Skidmarks(this.levelGroup);
-    this.dust = new Dust(this.levelGroup, this.levelDef.dust ?? DUST[this.levelDef.id] ?? 0xcfcfcf);
-    this.juice.build(this.levelGroup);
-    this.post.setLook(L.look || {});
+    this.skids = new Skidmarks(this.raceGroup);
+    this.dust = new Dust(this.raceGroup, this.levelDef.dust ?? DUST[this.levelDef.id] ?? 0xcfcfcf);
+    this.juice.build(this.raceGroup);
     const mode = this.opts.mode;
     const quiet = mode === 'demo' || mode === 'showroom';
     const stunt = mode === 'stunt'; // fri körning: inga varv, ingen nedräkning
@@ -293,7 +330,7 @@ export class Game {
     this.playerModel = pc.model;
     this.racer = pc.racer;
     this.vehicles = this.cars.map((c) => c.vehicle);
-    this.weapons = new WeaponSystem({ scene: this.levelGroup, world: this.world, RAPIER: this.RAPIER, track: this.track, race: this.race, cars: this.cars, events: quiet ? null : this.events, enabled: this.opts.weapons && mode !== 'timetrial' && mode !== 'showroom' && !stunt });
+    this.weapons = new WeaponSystem({ scene: this.raceGroup, world: this.world, RAPIER: this.RAPIER, track: this.track, race: this.race, cars: this.cars, events: quiet ? null : this.events, enabled: this.opts.weapons && mode !== 'timetrial' && mode !== 'showroom' && !stunt });
     // Stuntbonus och turbomätare bara i vanliga lopp, så att tidskörningens rekord förblir jämförbara
     this.bonus = mode === 'race' ? new StuntBonus({ cars: this.cars, race: this.race, track: this.track, events: this.events }) : null;
     this.hud.setBonus?.(!!this.bonus);
@@ -313,7 +350,7 @@ export class Game {
     // --- slut repris ---
     this.director = { car: this.cars[0], t: 0, kind: 'chase', spot: null };
     this.hud.setVisible(!quiet);
-    this.startFx = quiet || stunt ? null : new StartFx(this.levelGroup, this.track);
+    this.startFx = quiet || stunt ? null : new StartFx(this.raceGroup, this.track);
     if (this.race.state === 'intro') {
       // Infokort före loppet
       const info = this.raceInfo || {};
@@ -327,7 +364,7 @@ export class Game {
       this.raceInfo = null;
     }
     // --- Stuntläge: stjärnor, HUD-klass ---
-    this.stunt = stunt ? new StuntSession({ level: this.levelDef, scene: this.levelGroup, events: this.events }) : null;
+    this.stunt = stunt ? new StuntSession({ level: this.levelDef, scene: this.raceGroup, events: this.events }) : null;
     document.body.classList.toggle('stunt-mode', stunt);
     if (stunt) this.hud.message(`${this.levelDef.name} · ★ ${this.stunt.count}/${this.stunt.total}`, { time: 3 });
     // Hjälprutan: länge första loppet, kort sedan (H visar den igen). Tiden räknas från att svepet är slut.
@@ -365,6 +402,7 @@ export class Game {
     // i en extra ritning med projektilerna synliga (render()), så snart förkompileringen är klar.
     this._warm = warm ? { warm, ready: !this._compiling } : null;
     this._compiling?.then(() => { if (this._warm?.warm === warm) this._warm.ready = true; });
+    Promise.all([prevCompiling, this._compiling]).then(() => { for (const g of olds) disposeGroup(g, this.scene); });
   }
 
   // Ett fel i en kringdel (vapnen, bonusen, spöket, reprisen, stuntläget) ska
@@ -382,7 +420,7 @@ export class Game {
 
   _addCar(vehicle, ai, name, isPlayer) {
     const model = new CarModel(vehicle);
-    this.levelGroup.add(model.root);
+    this.raceGroup.add(model.root);
     const racer = this.race.addRacer(vehicle, { name, isPlayer });
     const car = { vehicle, model, ai, racer };
     this.cars.push(car);
@@ -526,7 +564,11 @@ export class Game {
   }
 
   render(dt, alpha = 1) {
-    if (this.replaying) return this.replay.render(dt); // repris
+    if (this.replaying) {
+      this.replay.render(dt);
+      if (this.replay?.background) this.menu?.tick(); // menyn ligger ovanpå och ska leva (handkontrollen läses där)
+      return;
+    }
     if (this._warm?.ready) {
       // Uppvärmningsritningen (se setup): en gång per bana, i bufferten, med projektilerna synliga
       const { warm } = this._warm;
@@ -578,6 +620,7 @@ export class Game {
       if (this.racer.lap === this.race.laps && !this.racer.finished) this.hud.message('SISTA VARVET!', { time: 2 });
     }
     this.hud.update(dt, { race: this.race, racer: this.racer, vehicle: this.player, racers: this.race.racers });
+    this.hud.setDevice(this.input.lastDevice);
     if (this.bonus) this.hud.bonus(dt, this.p1.stunt, this.racer.fx.boost > 0);
     if (this.mapMode && this.mapOn) this.minimap.update(dt, this.cars.map((c) => ({ x: c.model.root.position.x, z: c.model.root.position.z, color: carColor(c), me: c === this.p1, p2: c === this.p2 })));
     if (this.stunt) { this.stunt.render(dt, this.clock.elapsedTime); this.hud.stunt({ count: this.stunt.count, total: this.stunt.total, time: this.stunt.time }); }
@@ -594,10 +637,12 @@ export class Game {
   // (Esc/Enter eller slutet av inspelningen). Fysiken står still under tiden.
   get canReplay() { return !!this.replay && this.replay.frames > 1; }
 
-  startReplay(onEnd) {
+  // opts.background: reprisen rullar bakom resultatskärmen (menyn har tangenterna)
+  startReplay(onEnd, opts = {}) {
+    if (this.replaying && this.replay?.background) this.replay.end(); // bakgrundsreprisen ger plats åt den riktiga
     if (!this.canReplay || this.replaying) return false;
     this.replaying = true;
-    if (!this.replay.begin(() => { this.replaying = false; this.acc = 0; this.clock.getDelta(); onEnd?.(); })) { this.replaying = false; return false; }
+    if (!this.replay.begin(() => { this.replaying = false; this.acc = 0; this.clock.getDelta(); onEnd?.(); }, opts)) { this.replaying = false; return false; }
     return true;
   }
 
