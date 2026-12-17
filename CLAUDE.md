@@ -65,7 +65,7 @@ Lärdomar om banor: ett hopp ska ligga på en rak med fartsträcka och vara linj
 
 - **GitHub:** `Criterio-inc/toytorque` (publikt). Commit-meddelanden skrivs på svenska.
 - **Webben:** spelet ligger på `https://www.criteroconsulting.se/spel/toytorque/`. Det byggs från `origin/main` med `node verktyg/spel.mjs toytorque` i `~/Projects/criteroconsulting-webb` (kräver nätverk utanför sandlådan). Pusha till main först.
-- **Mac-appen:** `./scripts/release.sh`. Certifikatet och lösenordet hämtas ur nyckelringen och får aldrig skrivas ut eller läggas i repot.
+- **Mac-appen:** `./scripts/release.sh`. Certifikatet och notariseringsprofilen `critero-notary` ligger i nyckelringen; hemligheter får aldrig skrivas ut eller läggas i repot. Starta appen och kör ett lopp innan den lämnas över.
 
 ## Stil
 
