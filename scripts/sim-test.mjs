@@ -25,6 +25,7 @@ import { buildField } from '../src/race/field.js';
 import { WeaponSystem } from '../src/weapons/weaponSystem.js';
 import { StuntBonus, BONUS } from '../src/race/stuntBonus.js';
 import { fitMap } from '../src/ui/minimap.js';
+import { soon } from '../src/ui/menuSoon.js';
 import { Rewind, REWIND } from '../src/race/rewind.js';
 import { stuntarena, BUILD_STATS } from '../src/level/stuntarena.js';
 import { StuntSession } from '../src/stunt/stunt.js';
@@ -1264,6 +1265,20 @@ if (!only) {
     if (!new RegExp(`\\n  ${l.id}:`).test(blurb)) missing.push(`${l.id} beskrivning`);
   }
   check('Banregister', missing.length === 0, missing.length ? `saknas: ${missing.join(', ')}` : `${ALL_LEVELS.length} banor med beskrivning, musik och utmaningstid`);
+}
+
+// 13z. Banvalets förhandsvisning får aldrig byggas när loppet väl har startat: då körde
+// demobanan över loppet (2026-12-17, klick inom 0,65 s efter att musen nått en ny bana)
+if (!only || only === 'menyn') {
+  const scr = {}, run = async (change) => {
+    const menu = { open: true, screen: scr }; let built = 0;
+    soon(menu, () => scr, () => { built++; }, 5);
+    change(menu);
+    await new Promise((r) => setTimeout(r, 25));
+    return built;
+  };
+  const stay = await run(() => {}), raced = await run((m) => { m.open = false; }), left = await run((m) => { m.screen = {}; });
+  check('Förhandsvisning menyn', stay === 1 && raced === 0 && left === 0, `kvar ${stay}, loppet startat ${raced}, annan skärm ${left}`);
 }
 
 // 14. Varvmatrisen: alla 21 bilar tre varv på alla tio banor, 210 körningar.

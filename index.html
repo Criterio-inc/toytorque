@@ -256,7 +256,8 @@
       .ikon-svg { width: 1em; height: 1em; vertical-align: -.14em; }
       #menu li.on { background-color: var(--c, var(--rod)); color: #fff; text-shadow: 0 .2vh 0 rgba(0,0,0,.25); outline: .45vh solid var(--gul); outline-offset: .35vh; transform: translateX(.8vh) rotate(-.5deg); z-index: 1; }
       #menu li.off { opacity: .5; cursor: default; background-color: transparent; box-shadow: none; color: var(--kram); font-size: 2vh; padding-top: .2vh; padding-bottom: .2vh; }
-      #menu li .arr { font-size: .7em; margin: 0 .6vh; color: var(--gul); }
+      #menu li .arr { display: none; font-size: .7em; margin: 0 .6vh; color: var(--gul); }
+      #menu li.on .arr { display: inline; }
       #menu li.locked { color: #8a7560; }
       #menu li.locked.on { color: #fff; background-color: #8a7560; }
       /* Många rader (banvalet, inställningarna): tätare, så att allt ryms på höjden */

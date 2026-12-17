@@ -11,6 +11,8 @@ import { LOGO_HTML, gridMove, DIFF, KEY_NAV, assistOf, loadSettings, saveSetting
 import * as Pk from './menuPick.js';
 import * as R from './menuResults.js';
 import * as O from './menuOptions.js';
+import { trackPointer, updateRows } from './menuRows.js';
+import { soon } from './menuSoon.js';
 
 // ---------------------------------------------------------------------------
 // Menyerna: startmeny, bilval, banval, mästerskap, tidskörning, inställningar,
@@ -52,6 +54,7 @@ export class Menu {
     // Spelet frågar menyn först om knapptryck
     game.onAction = (a) => this._onGameAction(a);
     window.addEventListener('keydown', (e) => this._key(e));
+    trackPointer(this);
     // Med mus eller styrplatta: högerklick går tillbaka (som Esc)
     this.el.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -118,6 +121,8 @@ export class Menu {
 
   hide() {
     this.open = false;
+    // En väntande förhandsvisning får inte bygga demobanan ovanpå loppet som just startar
+    clearTimeout(this._pv);
     this.game.post.lite = false;
     this.swallowUntil = performance.now() + 150; // samma knapptryck ska inte nå spelet
     document.body.classList.remove('menu-open');
@@ -422,7 +427,7 @@ export class Menu {
   // --- Skärmar i egna filer: bil- och banval (ui/menuPick.js), resultat (ui/menuResults.js), inställningar och paus (ui/menuOptions.js) ---
   carScreen(next, player = 1) { return Pk.carScreen(this, next, player); }
   trackScreen(next) { return Pk.trackScreen(this, next); }
-  _soon(screenOf, fn, wait = 220) { return Pk.soon(this, screenOf, fn, wait); }
+  _soon(screenOf, fn, wait = 220) { return soon(this, screenOf, fn, wait); }
   resultScreen() { return R.resultScreen(this); }
   rivalResultScreen() { return R.rivalResultScreen(this); }
   cupResultScreen() { return R.cupResultScreen(this); }
@@ -447,14 +452,20 @@ export class Menu {
     if (!s) return;
     const items = s.items;
     let k = -1;
+    // Pilarna finns alltid i raden och visas med CSS när den är markerad. Innehållet är då
+    // detsamma oavsett markering, så att raden kan ligga kvar medan man klickar på den.
     const rows = items.map((it) => {
       if (!it.disabled) k++;
       const on = !it.disabled && k === this.index;
       const arrows = it.left ? '<span class="arr l">◀</span>' : '';
       const arrowsR = it.right ? '<span class="arr">▶</span>' : '';
       const ik = it.icon ? `<span class="ik">${icon(it.icon)}</span>` : it.locked ? `<span class="ik">${icon('las')}</span>` : '';
-      return `<li class="${on ? 'on' : ''}${it.disabled ? ' off' : ''}${it.locked ? ' locked' : ''}${it.calm ? ' lugn' : ''}"${it.color ? ` style="--c:var(--${it.color})"` : ''} data-i="${it.disabled ? -1 : k}">${ik}${on ? arrows : ''}<span class="txt">${it.label}</span>${on ? arrowsR : ''}</li>`;
-    }).join('');
+      return {
+        cls: `${on ? 'on' : ''}${it.disabled ? ' off' : ''}${it.locked ? ' locked' : ''}${it.calm ? ' lugn' : ''}`,
+        style: it.color ? `--c:var(--${it.color})` : '', i: it.disabled ? -1 : k,
+        html: `${ik}${arrows}<span class="txt">${it.label}</span>${arrowsR}`,
+      };
+    });
     // Startmenyn är ett rutnät av etiketter; långa listor (banvalet, inställningarna) packas tätare
     const ulCls = s.grid ? 'grid' : items.length > 9 ? 'many' : '';
     const side = s.side ? s.side() : null;
@@ -463,11 +474,9 @@ export class Menu {
     // knapptryck ritar om loggan med sin skugga varje gång, och det märks som tröghet.
     const same = this._drawn === s && q('ul') && q('ul').className === ulCls && !!q('.sub') === !!s.sub && !!q('.side') === (side != null);
     const set = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; return true; } return false; };
-    let bind = true;
     if (same) {
       if (s.title !== 'LOGO') set(q('.logo'), s.title);
       set(q('.sub'), s.sub);
-      bind = set(q('ul'), rows);
       set(q('.side'), side);
       set(q('.hintbar'), this._hint(s));
       this._hintShown = s.hint;
@@ -476,32 +485,14 @@ export class Menu {
       <div class="panel well">
         <div class="logo">${s.title === 'LOGO' ? LOGO_HTML : s.title}</div>
         ${s.sub ? `<div class="sub">${s.sub}</div>` : ''}
-        <ul class="${ulCls}">${rows}</ul>
+        <ul class="${ulCls}"></ul>
       </div>
       ${side != null ? `<div class="side">${side}</div>` : ''}
       <div class="hintbar">${this._hint(s)}</div>`;
       this._drawn = s;
       this._hintShown = s.hint;
-      for (const [sel, html] of [['.logo', s.title], ['.sub', s.sub], ['ul', rows], ['.side', side], ['.hintbar', this._hint(s)]]) { const el = q(sel); if (el) el._h = html; }
+      for (const [sel, html] of [['.logo', s.title], ['.sub', s.sub], ['.side', side], ['.hintbar', this._hint(s)]]) { const el = q(sel); if (el) el._h = html; }
     }
-    if (!bind) return;
-    this.el.querySelectorAll('li[data-i]').forEach((li) => {
-      const i = +li.dataset.i;
-      if (i < 0) return;
-      li.onmouseenter = () => { if (this.index !== i) { this.index = i; this.render(); this.screen.onMove?.(this.screen.items.filter((x) => !x.disabled)[i]); } };
-      li.onclick = (ev) => {
-        const it = this.screen.items.filter((x) => !x.disabled)[i];
-        // Rader med ◀▶ stegas med klick: på en pil, eller på vänster eller höger halva av en rad som inte går att välja
-        const arr = ev.target.closest?.('.arr');
-        if ((it.left || it.right) && (arr || !it.select)) {
-          const r = li.getBoundingClientRect();
-          const back = arr ? arr.classList.contains('l') : ev.clientX < r.left + r.width / 2;
-          const fn = back ? it.left : it.right;
-          if (fn) { fn(); this.ui('move'); this.render(); }
-          return;
-        }
-        this.ui('select'); it.select?.();
-      };
-    });
+    updateRows(this, q('ul'), rows);
   }
 }
