@@ -11,9 +11,10 @@ const cached = artCache();
 // ---------------------------------------------------------------------------
 
 const TILE = 1.7; // meter per upprepning
+export { TILE as SOIL };
 
 // Höjdkarta med småsten → färg (alfa = höjd), normal (alfa = grovhet)
-function soilMaps() {
+export function soilMaps() {
   return cached('soilMaps', () => {
     const S = 1024, r = rng(811), H = new Float32Array(S * S), peb = new Float32Array(S * S), tone = new Float32Array(S * S);
     const big = valueNoise(S, S, 5, 4, r), fine = valueNoise(S, S, 40, 4, r);

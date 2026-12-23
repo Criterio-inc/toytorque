@@ -57,6 +57,9 @@ function dress(scene) {
     const wet = WET[o.name];
     if (wet) {
       const m = o.material.clone();
+      // clone tar inte med sig egna tillägg i shadern
+      m.onBeforeCompile = o.material.onBeforeCompile;
+      m.customProgramCacheKey = o.material.customProgramCacheKey;
       m.roughness = wet[0];
       m.color.multiplyScalar(wet[1]);
       m.envMapIntensity = 1.6;
