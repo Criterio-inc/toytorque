@@ -6,6 +6,7 @@ import {
   addFarTrees, addLooseBall, addPlankFence, addCone, addBoomGate, addBooth, addDigger, addDirtPatch,
   addDirtPile, addTunnel, addTrackCurb, fitShortcutOpenings, setHoodGround, lifted, groundY, VERGE, WALK, rng,
 } from './hoodArt.js';
+import { growHoodLawn } from './hoodGrowth.js';
 import { hillsAt } from './terrain.js';
 import { cartonWall, canPyramid, coneRow } from './stacks.js';
 import { addSewerPipe } from './playground.js';
@@ -57,18 +58,19 @@ export const kvarteret = {
   layout: 3, // kuperad sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
   sky: 0x9fcdf2,
-  skyGradient: [0x2b78d4, 0xa9d5f4, 0xe4efe6],
-  fog: { near: 95, far: 230, color: 0xbfd9f0 },
+  skyGradient: [0x4a86c8, 0xc4dcec, 0xe9e8dc],
+  fog: { near: 45, far: 210, color: 0xd9dcd6 },
   lighting: {
     // Låg eftermiddagssol: långa skuggor från träd och hus över vägen
-    sun: { color: 0xffe2b8, intensity: 3.5, offset: [-24, 15, 13] },
-    hemi: { sky: 0x9cc4ff, ground: 0x4c6238, intensity: 0.42 },
-    exposure: 1.05,
-    envIntensity: 0.45,
+    sun: { color: 0xffdcaa, intensity: 5,  offset: [-24, 15, 13] },
+    hemi: { sky: 0xd6d8d8, ground: 0x70664a, intensity: 0.8 },
+    exposure: 0.94,
+    envIntensity: 0.6,
+    envFromSky: true,
     shadow: { range: 24, size: 3072 },
   },
-  skyDome: { top: 0x0f55c4, horizon: 0x7fbdf2, cloud: 0xfffaf0, cloudShade: 0x8fa6c6, coverage: 0.46 },
-  look: { ao: 0, contrast: 1.14, saturation: 1.16, warmth: 0.025, bloom: 0.28 },
+  skyDome: { top: 0x3a78c0, horizon: 0xc9dbe6, cloud: 0xfffaf0, cloudShade: 0x8fa6c6, coverage: 0.46 },
+  look: { ao: 0, contrast: 1.08, saturation: 1.05, warmth: 0.02, bloom: 0.26 },
   floor: { size: 180 },
 
   trackTheme: { road: '#505154', roadRough: 0.92, side: 0xa58358, pillar: 0x8a6b45, barrierA: 0xc9c6bf, barrierB: 0xbfbcb4 },
@@ -514,7 +516,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
   // Soptunnor längs bakgatan
   for (const x of [-34, -32.9, -27, -25.9, -19.5, -18.4]) addBin(B, world, RAPIER, { x, z: ALLEY + 3.0, rot: Math.PI, color: [0x2d6a3e, 0x2a5d9a, 0x3a3a3a][Math.abs(Math.round(x)) % 3] });
 
-  buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, curbOut });
+  const solidMound = buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, curbOut });
 
   // --- träd, horisont och moln ----------------------------------------------
   for (const t of trees) addTree(B, world, RAPIER, t);
@@ -540,6 +542,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
       far.push({ x, z, s: 4 + r() * 4, seed: k });
     }
     addFarTrees(B, far);
+    B.live.push(...growHoodLawn(scene, B, { size: 176, ground: groundY, tracks: [track, ...scs.map((sc) => sc.path)], islands: [{ x: RB.x, z: RB.z, r: islandR - 0.2, y: groundY(RB.x, RB.z) + 0.2 }] }));
     B.flush(scene);
   }
   // Molnen ritas av himmelskupolen (skyDome) i stället för platta skyltar
@@ -550,6 +553,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
     const pz = track.poseAt(i, lat);
     loose.push(addLooseBall(scene, world, RAPIER, { x: pz.x, z: pz.z }));
   }
+  if (!globalThis.process?.env.UTAN) solidMound();
   return loose.filter((p) => p && p.body);
 }
 
@@ -588,7 +592,7 @@ function buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, 
   // Väggarna står en bit utanför vägkanten: ideallinjen går 0,45 m från
   // kanten, och med väggen precis i kanten skrapade bilarna i den och
   // snurrade in med nosen i tunnelmynningen.
-  addTunnel(B, world, RAPIER, {
+  const solid = addTunnel(B, world, RAPIER, {
     track, i0: idx(TUNNEL.x0, MAPLE), i1: idx(TUNNEL.x1, MAPLE), height: 2.5, wallOff: 2.35, mound: 3.9, fall: [4.5, 3], side: 10.5,
     roadNear: (x, z) => Math.min(near(x, z), scDist(x, z)),
   });
@@ -629,4 +633,5 @@ function buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, 
   for (const [x, z, c] of [[-37.4, -20.6, 0x2d6a3e], [-37.4, -21.4, 0x2a5d9a], [-27.4, -30.2, 0x3a3a3a], [-26.6, -30.2, 0x2d6a3e]]) {
     if (nearSc(x, z) > 0.9) addBin(B, world, RAPIER, { x, z, rot: Math.PI / 2, color: c });
   }
+  return solid;
 }

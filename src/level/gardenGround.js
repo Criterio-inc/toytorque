@@ -65,24 +65,31 @@ function turfMaps() {
   });
 }
 
-// Gemensam uppbyggnad: två vridna lager av samma karta blandas så att upprepningen inte syns
-function groundMaterial(key, [map, nor], tile, { color, rough, relief = 0.9 }) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, envMapIntensity: 0.9 });
+// Gemensam uppbyggnad: två vridna lager av samma karta blandas så att upprepningen inte syns.
+// tint: hur mycket av vertexfärgens kulör som slår igenom (ljusheten gör det alltid).
+// steep: branta sidor får texturen från sidan. uniforms: egna kartor, { namn: () => textur }.
+export function groundMaterial(key, [map, nor], tile, { color, rough, relief = 0.9, steep = false, vertexColors = false, tint = 1, uniforms = {} }) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, envMapIntensity: 0.9, vertexColors });
+  const names = Object.keys(uniforms);
   m.onBeforeCompile = (s) => {
     s.uniforms.tNor = { value: nor }; s.uniforms.tPatch = { value: patchMap() };
+    for (const k of names) s.uniforms[k] = { value: uniforms[k]() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lane; varying vec3 vW; varying float vLane;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vLane = lane;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying float vLane; uniform sampler2D tNor, tPatch; float gWet = 0.0, gPool = 0.0; vec4 gN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying float vLane; uniform sampler2D tNor, tPatch; float gWet = 0.0, gPool = 0.0; vec4 gN;' + names.map((k) => `\nuniform sampler2D ${k};`).join(''))
       .replace('#include <map_fragment>', `
         vec4 big = texture2D(tPatch, vW.xz / 23.0), mid = texture2D(tPatch, vW.zx / 5.1 + 0.37);
-        vec2 uvA = vW.xz / ${tile.toFixed(2)}, uvB = vec2(vW.z, -vW.x) / ${(tile * 1.37).toFixed(2)} + 0.21;
+        vec2 at = vW.xz;
+        ${steep ? 'vec3 fn = abs(cross(dFdx(vW), dFdy(vW))); if (max(fn.x, fn.z) > fn.y * 1.2) at = fn.x > fn.z ? vW.zy : vW.xy;' : ''}
+        vec2 uvA = at / ${tile.toFixed(2)}, uvB = vec2(at.y, -at.x) / ${(tile * 1.37).toFixed(2)} + 0.21;
         float sw = smoothstep(0.42, 0.58, mid.a);
         vec4 t = mix(texture2D(map, uvA), texture2D(map, uvB), sw), nA = texture2D(tNor, uvA), nB = texture2D(tNor, uvB);
         nA.xy = nA.xy * 2.0 - 1.0; nB.xy = nB.xy * 2.0 - 1.0; nB.xy = vec2(-nB.y, nB.x); gN = mix(nA, nB, sw);
         vec3 c = t.rgb;
         ${color}
-        diffuseColor.rgb = c;`)
+        diffuseColor.rgb *= c;`)
+      .replace('#include <color_fragment>', vertexColors ? `diffuseColor.rgb *= mix(vec3(dot(vColor, vec3(0.3333))), vColor, ${tint.toFixed(2)});` : '')
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${rough};`)
       .replace('#include <normal_fragment_maps>', `
         { vec3 wn = inverseTransformDirection(normal, viewMatrix);
@@ -113,7 +120,7 @@ const gravelMaterial = () => cached('gravelMat', () => {
   return m;
 });
 
-const turfMaterial = () => cached('turfMat', () => groundMaterial('turf', turfMaps(), TURF, {
+export const turfMaterial = () => cached('turfMat', () => groundMaterial('turf', turfMaps(), TURF, {
   color: `
     float lush = big.b * 0.6 + mid.r * 0.4;
     c *= mix(vec3(1.18, 1.02, 0.74), vec3(0.82, 1.02, 0.8), smoothstep(0.35, 0.65, lush)) * (0.82 + mid.g * 0.42);
@@ -122,7 +129,7 @@ const turfMaterial = () => cached('turfMat', () => groundMaterial('turf', turfMa
   rough: '0.86', relief: 0.8,
 }));
 
-const flatLane = (g) => { g.setAttribute('lane', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; };
+export const flatLane = (g) => { g.setAttribute('lane', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; };
 
 // Gräsmattan inne i växthuset och parkens mark utanför glaset
 export function makeTurf(scene, { size, ground }) {
@@ -135,7 +142,7 @@ export function makeTurf(scene, { size, ground }) {
 }
 
 export function makeGravelWalk(scene, track) {
-  if (scene) makeMudPath(scene, track, { wide: 1.02, across: 18, crown: 0.15, material: gravelMaterial() });
+  if (scene) makeMudPath(scene, track, { wide: 1.02, bridge: 1, across: 18, crown: 0.15, material: gravelMaterial() });
 }
 
 // Tegelkant längs gången: 21 cm långa stenar på högkant, en knapp centimeter över gruset.

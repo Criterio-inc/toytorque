@@ -136,7 +136,7 @@ export class Post {
     if (lens) this.lens.setLook(lens); // slås på och av i _applyQuality
   }
 
-  setFocus(target, cars) { if (this.lensOn) this.lens.setFocus(target, cars); }
+  setFocus(target) { if (this.lensOn) this.lens.setFocus(target); }
 
   // Fart 0..1 av toppfarten (över 1 under turbo). Oskärpan börjar först i god fart.
   setSpeed(k) {

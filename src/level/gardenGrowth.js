@@ -147,14 +147,16 @@ export function growBeds(scene, { bushes, ferns, flowers }) {
 
 // --- Gräsmattan ----------------------------------------------------------------------
 // clip(x, z): 0 = klippt matta, 1 = invid något som klipparen inte når, < 0 = inget gräs
-export function growLawn(scene, { size, roadHalf, ground, roadDist, clip, seed = 21 }) {
+// thick: hur tätt gräset står, [avstånd från vägen, andel]. tint: strånas färg.
+// reach: längre bort från vägen än så växer inget, dit når blicken aldrig
+export function growLawn(scene, { size, roadHalf, ground, roadDist, clip, seed = 21, reach = Infinity, thick = [[1.6, 1], [3.2, 0.55], [13, 0.17], [Infinity, 0.06]], tint = [1, 1, 1] }) {
   if (!scene) return [];
   const r = rng(seed), half = size / 2 - 0.6, near = [], rough = [], far = [], small = { daisy: [], clover: [], dandelion: [] };
-  const tone = (x, z) => { const a = patchAt(x, z, 23, 2) * 0.6 + patchAt(z, x, 5.1, 0) * 0.4, k = 0.75 + r() * 0.5; return [(0.2 - a * 0.06) * k, (0.28 + a * 0.02) * k, 0.055 * k]; };
+  const tone = (x, z) => { const a = patchAt(x, z, 23, 2) * 0.6 + patchAt(z, x, 5.1, 0) * 0.4, k = 0.75 + r() * 0.5; return [(0.2 - a * 0.06) * k * tint[0], (0.28 + a * 0.02) * k * tint[1], 0.055 * k * tint[2]]; };
   const step = 0.1;
   for (let x = -half; x < half; x += step) for (let z = -half; z < half; z += step) {
     const px = x + (r() - 0.5) * step * 1.8, pz = z + (r() - 0.5) * step * 1.8, roll = r(), d = roadDist(px, pz) - roadHalf - 0.11;
-    if (d < 0 || (d > 1.6 && roll > (d > 3.2 ? 0.17 : 0.55)) || (d > 13 && roll > 0.06)) continue;
+    if (d < 0 || d > reach || roll > thick.find((t) => d <= t[0])[1]) continue;
     const e = clip(px, pz); if (e < 0) continue;
     const y = ground(px, pz) - 0.004, lush = patchAt(px, pz, 7, 1), o = { x: px, y, z: pz, ry: r() * 6.283, rx: (r() - 0.5) * 0.25, c: tone(px, pz) };
     if (e > 0 && roll < 0.42) rough.push({ ...o, s: 0.9 + r() * 0.5, h: (0.12 + r() * 0.13) * (0.6 + e * 0.4) });
@@ -207,7 +209,7 @@ export function growSprigs(scene, pts, { leaf = 'box', cell = 6, far = 24, seed 
 // Slumpade ytpunkter på en låda (utom undersidan), i världskoordinater
 export function boxPoints(H, perM2, r) {
   const out = [], hw = H.w / 2, hd = H.d / 2, m = new THREE.Matrix4().makeRotationY(H.rotY ?? 0).setPosition(H.x, H.y ?? 0, H.z);
-  for (const [A, f] of [[H.w * H.d, (u, v) => [V(u * hw, H.h, v * hd), V(0, 1, 0)]], [H.w * H.h, (u, v) => [V(u * hw, H.h * (v + 1) / 2, hd), V(0, 0.15, 1)]], [H.w * H.h, (u, v) => [V(u * hw, H.h * (v + 1) / 2, -hd), V(0, 0.15, -1)]], [H.d * H.h, (u, v) => [V(hw, H.h * (v + 1) / 2, u * hd), V(1, 0.15, 0)]], [H.d * H.h, (u, v) => [V(-hw, H.h * (v + 1) / 2, u * hd), V(-1, 0.15, 0)]]])
-    for (let k = 0; k < A * perM2; k++) { const [p, n] = f(r() * 2 - 1, r() * 2 - 1); out.push({ p: p.applyMatrix4(m), n: n.normalize().transformDirection(m), s: 1 }); }
+  for (const [A, f] of [[H.w * H.d, (u, v) => [V(u * hw, H.h, v * hd), V(0, 1, 0)]], [H.w * H.h, (u, v) => [V(u * hw, H.h * (v + 1) / 2, hd), V(0, 0.3 + r() * 0.9, 1)]], [H.w * H.h, (u, v) => [V(u * hw, H.h * (v + 1) / 2, -hd), V(0, 0.3 + r() * 0.9, -1)]], [H.d * H.h, (u, v) => [V(hw, H.h * (v + 1) / 2, u * hd), V(1, 0.3 + r() * 0.9, 0)]], [H.d * H.h, (u, v) => [V(-hw, H.h * (v + 1) / 2, u * hd), V(-1, 0.3 + r() * 0.9, 0)]]])
+    for (let k = 0; k < A * perM2; k++) { const [p, n] = f(r() * 2 - 1, r() * 2 - 1); out.push({ p: p.applyMatrix4(m), n: n.normalize().transformDirection(m), s: 1.25 }); }
   return out;
 }

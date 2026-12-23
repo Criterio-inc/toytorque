@@ -33,8 +33,12 @@ export function evening(level) {
   return {
     ...level,
     ...DUSK,
+    // Banan kan justera skymningen: evening: { look, lighting }
+    look: { ...DUSK.look, ...level.evening.look },
+    lighting: { ...DUSK.lighting, ...level.evening.lighting },
     // Banor med vanlig väg (inte Kvarterets egna gator) får den våt via vägtemat
     trackTheme: { ...level.trackTheme, roadRough: 0.22, wet: true },
+    dust: level.dust && new THREE.Color(level.dust).multiplyScalar(0.4).getHex(), // dammet lyser inte av sig självt
     night: true,
     name: `${level.name}, kväll`,
     environment(ctx) {
@@ -53,6 +57,9 @@ function dress(scene) {
     const wet = WET[o.name];
     if (wet) {
       const m = o.material.clone();
+      // clone tar inte med sig egna tillägg i shadern
+      m.onBeforeCompile = o.material.onBeforeCompile;
+      m.customProgramCacheKey = o.material.customProgramCacheKey;
       m.roughness = wet[0];
       m.color.multiplyScalar(wet[1]);
       m.envMapIntensity = 1.6;

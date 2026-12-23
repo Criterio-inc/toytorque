@@ -95,7 +95,7 @@ function parapet(track) {
     let v = 0;
     for (let k = 0; k < prof.length - 1; k++) {
       const [a, b] = [prof[k], prof[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), q = [P(seg.i, ...a), P(seg.j, ...a), P(seg.j, ...b), P(seg.i, ...b)], t = [[u0, v], [u1, v], [u1, v + l], [u0, v + l]];
-      for (const n of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...q[n]); uv.push(...t[n]); }
+      for (const n of side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[n]); uv.push(...t[n]); }
       v += l;
     }
   }

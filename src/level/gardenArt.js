@@ -48,18 +48,6 @@ function mergeAll(geos, attrs = ['position', 'normal', 'uv']) {
   return mergeGeometries(list);
 }
 
-// Vänder trianglarnas varv (efter spegling)
-function flipWinding(geo) {
-  for (const a of Object.values(geo.attributes)) {
-    const s = a.itemSize;
-    for (let t = 0; t < a.count; t += 3) for (let k = 0; k < s; k++) {
-      const i1 = (t + 1) * s + k, i2 = (t + 2) * s + k;
-      const v = a.array[i1]; a.array[i1] = a.array[i2]; a.array[i2] = v;
-    }
-  }
-  return geo;
-}
-
 // UV ur världskoordinater (planprojektion uppifrån)
 function planarUV(geo, metres, ox = 0, oz = 0) {
   const p = geo.attributes.position;
@@ -771,10 +759,10 @@ function addPalms(scene, palms) {
   scene.add(shadowed(new THREE.Mesh(mergeAll(trunks), barkMaterial())));
   const { mat, depth } = cached('frondMat', () => {
     const map = frondTexture();
-    return { mat: leafCardMaterial(map, { through: 0.3 }), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4 }) };
+    return { mat: leafCardMaterial(map, { through: 0.16 }), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4 }) };
   });
   const fg = mergeGeometries(fronds);
-  const col = new Float32Array(fg.attributes.position.count * 3); for (let i = 0; i < col.length; i += 3) col.set([0.6, 0.78, 0.5], i);
+  const col = new Float32Array(fg.attributes.position.count * 3); for (let i = 0; i < col.length; i += 3) col.set([0.36, 0.5, 0.3], i);
   fg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const fm = shadowed(new THREE.Mesh(fg, mat));
   fm.customDepthMaterial = depth;
@@ -800,7 +788,7 @@ export function addHedges(scene, world, RAPIER, hedges) {
     return g;
   });
   scene.add(shadowed(new THREE.Mesh(mergeAll(geos), hedgeMaterial())));
-  return growSprigs(scene, hedges.flatMap((H) => boxPoints(H, 260, r)), { cell: 5, far: 26, seed: 34 });
+  return growSprigs(scene, hedges.flatMap((H) => boxPoints(H, 400, r)), { cell: 5, far: 26, seed: 34 });
 }
 
 /** Parkbänkar av trä med gjutjärnsben: [{x, z, y?, rotY}]. */

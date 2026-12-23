@@ -29,17 +29,17 @@ function parkTexture(seed, n, [lo, hi], light) {
     }
     // Häck och undervegetation längst ner
     const bush = valueNoise(W, 1, 24, 4, r);
-    for (let X = 0; X < W; X++) { const h = 18 + bush[X] * 60, g = x.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgb(48,66,26)'); g.addColorStop(1, 'rgb(20,28,14)'); x.fillStyle = g; x.fillRect(X, H - h, 1, h); }
+    for (let X = 0; X < W; X++) { const h = 40 + bush[X] * 110, g = x.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgb(48,66,26)'); g.addColorStop(1, 'rgb(20,28,14)'); x.fillStyle = g; x.fillRect(X, H - h, 1, h); }
     const t = toTex(c); t.anisotropy = 4;
     return t;
   });
 }
 
-export function addPark(scene, { radius = 66, h = 27 } = {}) {
+export function addPark(scene, { radius = 66, h = 27, night = false } = {}) {
   if (!scene) return;
   for (const [k, R, H, seed, n, range, rep] of [[0, radius * 1.45, h * 1.4, 702, 26, [0.5, 0.92], 2], [1, radius, h, 701, 11, [0.45, 0.96], 2]]) {
     const map = cached('parkMap' + k, () => { const t = parkTexture(seed, n, range, 0.7).clone(); t.repeat.set(rep, 1); t.needsUpdate = true; return t; });
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1, true), cached('parkMat' + k, () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.BackSide, color: new THREE.Color(k ? 1.9 : 2.3, k ? 1.9 : 2.3, k ? 1.7 : 2.4) })));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1, true), cached('parkMat' + k + (night ? 'kväll' : ''), () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.BackSide, color: night ? new THREE.Color(0.2, 0.17, 0.3) : new THREE.Color(k ? 1.9 : 2.3, k ? 1.9 : 2.3, k ? 1.7 : 2.4) })));
     m.position.y = H / 2 - 0.5; m.rotation.y = k * 1.1;
     scene.add(m);
   }

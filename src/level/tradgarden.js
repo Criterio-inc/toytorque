@@ -76,7 +76,7 @@ export const tradgarden = {
   },
 
   dust: 0x9a8a6c,
-  trackTheme: { road: '#8d7c60', roadRough: 0.92, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, embank: 0x6f8c48 },
+  trackTheme: { covered: true, lineLift: 0.018, road: '#8d7c60', roadRough: 0.92, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, embank: 0x6f8c48 },
   skyGradient: [0x2f7fd8, 0xa9d6f6, 0xe6f2e2],
   skyDome: { top: 0x4f8fd6, horizon: 0xdbe7e4, cloud: 0xfffaf0, cloudShade: 0xb4c0c8, coverage: 0.5 },
   // ao av: hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
@@ -93,16 +93,21 @@ export const tradgarden = {
   statics: [],
   props: [],
 
-  evening: true, // banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet
+  // Banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet.
+  // Växterna sväljer ljus, så skymningen får vara ljusare här än på gatan.
+  evening: {
+    look: { ao: 0 },
+    lighting: { sun: { color: 0xffa76a, intensity: 3.2, offset: [-26, 9, 14] }, hemi: { sky: 0x8d9fe0, ground: 0x4a4a48, intensity: 1.7 }, exposure: 1.25 },
+  },
   environment({ scene, world, RAPIER, track }) {
-    return buildGarden({ scene, world, RAPIER, track });
+    return buildGarden({ scene, world, RAPIER, track, night: this.night });
   },
 };
 
 const SIZE = 86;
 const POND = { x: -18, z: 3, r: 4.5 };
 
-function buildGarden({ scene, world, RAPIER, track }) {
+function buildGarden({ scene, world, RAPIER, track, night }) {
   const r = rng(77);
   const clearance = track.roadHalf + track.barrier.thick;
   const roadDist = (x, z) => Math.sqrt(track.nearest(x, z).d2);
@@ -116,7 +121,7 @@ function buildGarden({ scene, world, RAPIER, track }) {
 
   const live = []; // det som rör sig i vinden och ger vika för bilarna
   makeTurf(scene, { size: SIZE, ground: track.ground });
-  addPark(scene);
+  addPark(scene, { night });
   makeGreenhouse(scene, world, RAPIER, { size: SIZE, eave: 6, crown: 15.5 });
   makeGravelWalk(scene, track);
 
