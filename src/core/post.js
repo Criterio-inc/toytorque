@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { LensPass } from './lens.js';
 
 // ---------------------------------------------------------------------------
 // Efterbehandling för en tuffare, färgstarkare bild: glöd kring ljusa ytor,
@@ -64,6 +65,7 @@ export class Post {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.32, 0.5, 2.2); // HDR före tonmappning: bara lampor och sådant som lyser själv glöder
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.renderPass);
+    this.lens = null; // skärpedjup och rörelseoskärpa, skapas första gången en bana ber om det (look.lens)
     // Hörnskuggor: mörkare där ytor möts och under bilarna. Styrkan sätts per bana i setLook.
     this.ao = new GTAOPass(scene, camera, size.x, size.y, undefined, { radius: 0.45, distanceExponent: 1.6, thickness: 0.6, scale: 1.1, samples: 8 });
     this.ao.enabled = false;
@@ -87,26 +89,31 @@ export class Post {
     this.composer.addPass(new OutputPass());
     this.composer.addPass(this.grade);
     this.enabled = true;
-    this.quality = { ao: true, bloom: true }; // grafiknivån (game.js) stänger av det dyra; banans look avgör resten
+    this.quality = { ao: true, bloom: true, lens: true }; // grafiknivån (game.js) stänger av det dyra; banans look avgör resten
     this.lookAo = 0;
     this.setSize(size.x, size.y);
   }
 
   // Vilka dyra steg som får köras: hörnskuggorna (ritar scenen en gång till) och glöden
-  setQuality({ ao = true, bloom = true } = {}) {
-    this.quality = { ao, bloom };
+  setQuality({ ao = true, bloom = true, lens = true } = {}) {
+    this.quality = { ao, bloom, lens };
     this._applyQuality();
   }
 
   _applyQuality() {
     this.ao.enabled = this.quality.ao && this.lookAo > 0;
     this.bloom.enabled = this.quality.bloom;
+    const lens = !!this.lensOn && this.quality.lens;
+    if (this.lens) this.lens.enabled = lens;
+    this.renderPass.enabled = !lens;
   }
 
   setCamera(camera) { this.renderPass.camera = camera; }
 
   // Banor kan justera stämningen (natt = mer glöd, dag = mer mättnad)
-  setLook({ bloom = 0.45, saturation = 1.26, warmth = 0.03, vignette = 0.3, contrast = 1.08, ao = 0.7, speedBlur = 1, sharpen = 0.18 } = {}) {
+  setLook({ bloom = 0.45, saturation = 1.26, warmth = 0.03, vignette = 0.3, contrast = 1.08, ao = 0.7, speedBlur = 1, sharpen = 0.18, lens = {}, tone = THREE.ACESFilmicToneMapping } = {}) {
+    this._setLens(lens);
+    this.renderer.toneMapping = tone;
     this.bloom.strength = bloom;
     this.grade.uniforms.saturation.value = saturation;
     this.grade.uniforms.warmth.value = warmth;
@@ -119,6 +126,17 @@ export class Post {
     this.speedBlur = speedBlur;
     this.grade.uniforms.blur.value = 0;
   }
+
+  _setLens(lens) {
+    if (lens && !this.lens) {
+      this.lens = new LensPass(this.renderPass.scene, this.renderPass.camera);
+      this.composer.insertPass(this.lens, 1);
+    }
+    this.lensOn = !!lens;
+    if (lens) this.lens.setLook(lens); // slås på och av i _applyQuality
+  }
+
+  setFocus(target, cars) { if (this.lensOn) this.lens.setFocus(target, cars); }
 
   // Fart 0..1 av toppfarten (över 1 under turbo). Oskärpan börjar först i god fart.
   setSpeed(k) {
@@ -138,6 +156,7 @@ export class Post {
     this.renderPass.scene = scene;
     this.renderPass.camera = camera;
     this.ao.scene = scene; this.ao.camera = camera;
+    if (this.lens) { this.lens.scene = scene; this.lens.camera = camera; }
     // Bakom menyn (lite) hoppas hörnskuggorna över: de kräver att scenen ritas en gång till,
     // och bakgrunden ska inte göra menyn trög.
     const ao = this.ao.enabled;

@@ -261,7 +261,11 @@ export class Replay {
     g.sun.target.position.copy(root.position);
     g.sun.position.copy(root.position).add(g.sunOffset);
     this._updateUi();
-    g.renderer.render(g.scene, g.camera);
+    // Samma motor som i loppet: skärpan ligger på bilen som reprisen följer
+    g.levelGroup.userData.tick?.(g.clock.elapsedTime, g);
+    g.camera.updateMatrixWorld();
+    g.post.setFocus(root.position, this.cars.map((c) => c.model.root));
+    g.post.render(g.scene, g.camera);
     if (this.t >= this.duration && !this.paused) { if (this.background) this.seek(0); else this._stop(); }
   }
 

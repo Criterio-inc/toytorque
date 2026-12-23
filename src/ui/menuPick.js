@@ -25,14 +25,6 @@ export function carScreen(menu, next, player = 1) {
   return scr;
 }
 
-// Förhandsvisningen bakom menyn bygger om hela banan, vilket tar en stund. Den
-// väntar därför tills markeringen stått still en kort stund, så att det går
-// fort att bläddra. Har spelaren hunnit lämna skärmen görs ingenting.
-export function soon(menu, screenOf, fn, wait = 220) {
-  clearTimeout(menu._pv);
-  menu._pv = setTimeout(() => { if (menu.screen === screenOf()) fn(); }, wait);
-}
-
 export function trackScreen(menu, next) {
   // Att bygga en bana tar upp till en halv sekund och fryser allt under tiden. Banan bakom
   // byts därför först när markeringen stått still en god stund, och inte om den redan visas.
@@ -46,6 +38,8 @@ export function trackScreen(menu, next) {
   const cycDiff = (d) => { const ids = DIFF.map((x) => x[0]); return ids[(ids.indexOf(self.settings.difficulty) + d + ids.length) % ids.length]; };
   const scr = {
     title: 'Välj bana',
+    // Demoloppet rullar vidare bakom listan; utan den här raden såg det ut som att spelet hoppat dit
+    sub: 'Välj en bana så startar loppet',
     // Banor med kvällsvariant växlas med ◀▶; valet sparas och gäller alla lägen
     items: [...menu.levels.map((l) => {
       const item = { get label() { return `${l.name}${l.evening ? (dusk() ? ' · kväll' : ' · dag') : ''}`; }, id: l.id, select: () => next() };

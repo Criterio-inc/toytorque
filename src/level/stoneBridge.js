@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { stoneMaterial, shadowed, boxCollider, fixedBody, mergeAll } from './gardenArt.js';
+import { shadowed, boxCollider, fixedBody, mergeAll } from './gardenArt.js';
+import { wallMaterial } from './gardenStone.js';
+import { barrierSegments, edge3, flareAt } from '../track/trackPhysics.js';
 
 // ---------------------------------------------------------------------------
 // Stenbro på terräng: murade brosidor från marken upp till brodäcket, med ett
@@ -55,7 +57,7 @@ export function addStoneBridge(scene, world, RAPIER, track) {
       const u0 = sOf(i) / 2, u1 = sOf(j) / 2;
       const quad = (a, b, c, d, ua, ub) => {
         pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
-        uv.push(ua, a.y / 1.2, ub, b.y / 1.2, ub, c.y / 1.2, ua, a.y / 1.2, ub, c.y / 1.2, ua, d.y / 1.2);
+        uv.push(ua, a.y, ub, b.y, ub, c.y, ua, a.y, ub, c.y, ua, d.y);
       };
       const v = (q, y) => ({ x: q.x, y, z: q.z });
       quad(v(ao, ao.bot), v(bo, bo.bot), v(bo, bo.top), v(ao, ao.top), u0, u1); // utsida
@@ -77,5 +79,29 @@ export function addStoneBridge(scene, world, RAPIER, track) {
     g.computeVertexNormals();
     geos.push(g);
   }
-  if (scene) scene.add(shadowed(new THREE.Mesh(mergeAll(geos), stoneMaterial())));
+  if (!scene) return;
+  geos.push(parapet(track));
+  scene.add(shadowed(new THREE.Mesh(mergeAll(geos), wallMaterial())));
+}
+
+// Murat bröst utanpå banans kantvallar, med en utkragande täcksten överst. Bara grafik.
+function parapet(track) {
+  const { roadHalf, barrier: { height, thick } } = track, pos = [], uv = [], J = 0.014;
+  for (const seg of barrierSegments(track)) for (const side of [1, -1]) {
+    const P = (i, off, y) => { const e = edge3(track, i, side * (roadHalf + off + flareAt(track, i))); return [e.x, e.y + y, e.z]; };
+    const u0 = track.dist[seg.i] / 2, u1 = u0 + Math.hypot(...P(seg.i, 0, 0).map((v, k) => v - P(seg.j, 0, 0)[k])) / 2;
+    // Profilen från insidans fot, över täckstenen, till utsidan: [ut från vägkanten, höjd]
+    const prof = [[-J, -0.03], [-J, height - 0.03], [-J - 0.025, height - 0.03], [-J - 0.025, height + 0.03], [thick + J + 0.025, height + 0.03], [thick + J + 0.025, height - 0.03], [thick + J, height - 0.03], [thick + J, -0.05]];
+    let v = 0;
+    for (let k = 0; k < prof.length - 1; k++) {
+      const [a, b] = [prof[k], prof[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), q = [P(seg.i, ...a), P(seg.j, ...a), P(seg.j, ...b), P(seg.i, ...b)], t = [[u0, v], [u1, v], [u1, v + l], [u0, v + l]];
+      for (const n of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...q[n]); uv.push(...t[n]); }
+      v += l;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }

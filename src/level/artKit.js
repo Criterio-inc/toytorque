@@ -55,6 +55,24 @@ export function toTex(c, { repeat = true, srgb = true } = {}) {
   return t;
 }
 
+// Textur direkt ur räknade byte (RGBA), sömlös och med mipmappar
+export function dataTex(d, w, h, { srgb = false, aniso = 8 } = {}) {
+  const t = new THREE.DataTexture(d, w, h);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  return t;
+}
+
+// Ytlutning ur en höjdkarta H (0..1). alpha(i) läggs i alfakanalen, oftast grovheten 0..1.
+export function reliefTex(H, w, h, strength, alpha = () => 1) {
+  const d = new Uint8Array(w * h * 4), at = (x, y) => H[((y + h) % h) * w + ((x + w) % w)];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength, l = Math.hypot(dx, dy, 1);
+    d[i * 4] = (-dx / l * 0.5 + 0.5) * 255; d[i * 4 + 1] = (-dy / l * 0.5 + 0.5) * 255; d[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; d[i * 4 + 3] = alpha(i) * 255;
+  }
+  return dataTex(d, w, h);
+}
+
 // Ritar fn på nio ställen runt kanterna så att en sömlös textur blir sömlös
 export function wrapDraw(w, h, x, y, rad, fn) {
   for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {

@@ -12,9 +12,12 @@ import { CAMERA_RAY_GROUPS } from '../core/physics.js';
 // ---------------------------------------------------------------------------
 
 const MODES = [
-  // Lite högre än förut: man ser mer av vägen framför bilen och hoppen längre fram
-  { name: 'Följ', back: 1.0, backFast: 1.6, up: 0.44, upFast: 0.6, look: 0.07, lead: 0.28, swing: 2.4 },
-  { name: 'Nära', back: 0.7, backFast: 1.0, up: 0.22, upFast: 0.28, look: 0.08, lead: 0.2, swing: 3.2 },
+  // Tätt bakom bilen med smalare synfält: bilen fyller bilden och omvärlden blir stor.
+  // follow (0..1) dämpar fjädern mot bilens egen fart, annars hinner bilen två meter i
+  // förväg i toppfart och blir liten igen. reach: hur långt framför bilen kameran siktar
+  // (kort, så att bilen ligger ovanför instrumentpanelen). fovGain: hur mycket synfältet vidgas av fart.
+  { name: 'Följ', back: 0.6, backFast: 0.74, up: 0.24, upFast: 0.27, look: 0.06, reach: 0.24, lead: 0.12, swing: 3.4, fov: 48, fovGain: 0.5, follow: 0.92 },
+  { name: 'Bakom', back: 1.0, backFast: 1.6, up: 0.44, upFast: 0.6, look: 0.07, lead: 0.28, swing: 2.4 },
   { name: 'Långt', back: 1.8, backFast: 2.6, up: 0.6, upFast: 0.8, look: 0.15, lead: 0.35, swing: 1.8 },
   { name: 'Huv', back: -0.12, up: 0.11, look: 0.1, ahead: 3, rigid: true },
 ];
@@ -74,6 +77,9 @@ export class ChaseCamera {
     this.shakeT = 0;
   }
 
+  // Kameraläget, med banans egna mått för följkameran (nivådata: camera)
+  _modeSet(i) { return i === 0 && this.tune ? { ...MODES[0], ...this.tune } : MODES[i]; }
+
   addShake(a) { this.trauma = Math.min(1, this.trauma + a); }
 
   // Skakningen läggs ovanpå den färdiga kamerabilden: förskjutning och lite rull
@@ -97,7 +103,7 @@ export class ChaseCamera {
     if (state.phase === 'intro' && state.introLen > 0) return this._intro(dt, carPos, carQuat, speed, top, state);
     if (state.phase === 'finish') return this._finish(dt, carPos, speed);
 
-    const M = MODES[this.mode];
+    const M = this._modeSet(this.mode);
     if (M.rigid) return this._hood(dt, carPos, carQuat, speed, M);
 
     this._follow(dt, carPos, carQuat, carVel, speed, top, M);
@@ -123,7 +129,7 @@ export class ChaseCamera {
     const up = M.up + (M.upFast - M.up) * f;
     _desired.copy(carPos).addScaledVector(this.heading, -back);
     _desired.y += up;
-    _look.copy(carPos).addScaledVector(_vel.set(carVel.x, 0, carVel.z), M.lead * 0.25).addScaledVector(this.heading, 0.35);
+    _look.copy(carPos).addScaledVector(_vel.set(carVel.x, 0, carVel.z), M.lead * 0.25).addScaledVector(this.heading, M.reach ?? 0.35);
     _look.y += M.look;
   }
 
@@ -141,7 +147,7 @@ export class ChaseCamera {
 
   // Svep: högt och framför startfältet → runt → ner till följpositionen
   _intro(dt, carPos, carQuat, speed, top, state) {
-    const M = MODES[this.mode].rigid ? MODES[0] : MODES[this.mode];
+    const M = this._modeSet(MODES[this.mode].rigid ? 0 : this.mode);
     const u = ease(1 - Math.max(0, state.introLeft) / state.introLen);
     this._desiredFollow(carPos, carQuat, { x: 0, y: 0, z: 0 }, 0, top, M, dt, true);
     const endPos = _desired.clone(), endLook = _look.clone();
@@ -230,12 +236,16 @@ export class ChaseCamera {
     // I höjdled dämpas fjädern mot målpunktens egen fart. Annars släpar
     // kameran under bilen i en brant backe eller upp för ett hopp och hamnar
     // inne i marken bakom den. I sidled får den släpa, det ger kurvkänslan.
+    // Kameralägen med follow dämpas mot målets fart även i sidled (se MODES)
+    const F = this._modeSet(this.mode).follow ?? 0, ok = F && this.desX !== undefined && dt > 0 && Math.hypot(_desired.x - this.desX, _desired.z - this.desZ) < 1.5;
+    const vx = ok ? F * (_desired.x - this.desX) / dt : 0, vz = ok ? F * (_desired.z - this.desZ) / dt : 0;
+    this.desX = _desired.x; this.desZ = _desired.z;
     const vy = this.desY === undefined || dt <= 0 ? 0 : THREE.MathUtils.clamp((_desired.y - this.desY) / dt, -12, 12); // ett hopp i målpunkten (återställning) ska inte slunga kameran
     this.desY = _desired.y;
     for (let i = 0; i < n; i++) {
-      this.vel.x += (k * (_desired.x - this.pos.x) - d * this.vel.x) * h;
+      this.vel.x += (k * (_desired.x - this.pos.x) - d * (this.vel.x - vx)) * h;
       this.vel.y += (k * (_desired.y - this.pos.y) - d * (this.vel.y - vy)) * h;
-      this.vel.z += (k * (_desired.z - this.pos.z) - d * this.vel.z) * h;
+      this.vel.z += (k * (_desired.z - this.pos.z) - d * (this.vel.z - vz)) * h;
       this.pos.addScaledVector(this.vel, h);
     }
     // Släpar kameran för långt efter (krasch, respawn) dras den in
@@ -256,7 +266,8 @@ export class ChaseCamera {
 
   _fov(dt, speed) {
     // kick sätts under turbo (core/juice.js): synfältet vidgas snabbt och går mjukt tillbaka
-    const target = this.baseFov + Math.min(9, Math.abs(speed) * 0.4) + (this.kick ? 9 : 0);
+    const M = this._modeSet(this.mode);
+    const target = (M.fov ?? this.baseFov) + (Math.min(9, Math.abs(speed) * 0.4) + (this.kick ? 9 : 0)) * (M.fovGain ?? 1);
     this.camera.fov += (target - this.camera.fov) * (1 - Math.exp(-dt * (this.kick ? 9 : 3)));
     this.camera.updateProjectionMatrix();
   }
