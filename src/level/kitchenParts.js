@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { G, groups } from '../core/physics.js';
+import { yQuat, softBox, cyl as kitCyl } from './artKit.js';
+import { MATERIALS } from './kitchenSurface.js';
+
+// ---------------------------------------------------------------------------
+// Kökets byggdelar: kontexten (grafik och fysik), samlingen per material och
+// små geometrier i meter. Alla lådor har fasade kanter.
+// ---------------------------------------------------------------------------
+
+export const box = softBox;
+// Dynor och stoppning: stor rundning
+export const pad = (w, h, d, x, y, z, r = 0.05) => softBox(w, h, d, x, y, z, 1, Math.min(r, Math.min(w, h, d) * 0.42));
+export const cyl = (rt, rb, h, x, y, z, seg = 16) => kitCyl(rt, rb, h, x, y, z, seg);
+const _c = new THREE.Color();
+export const rgb = (hex) => { _c.set(hex); return [_c.r, _c.g, _c.b]; };
+
+// ===========================================================================
+// Kontext, batch och kolliderare
+// ===========================================================================
+
+export function kctx(scene, world, RAPIER, night = false) {
+  const B = scene ? new Batch() : null;
+  if (B) B.night = night;
+  return {
+    night,
+    scene, world, RAPIER,
+    B,
+    body: world ? world.createRigidBody(RAPIER.RigidBodyDesc.fixed()) : null,
+  };
+}
+
+export function solid(C, hx, hy, hz, x, y, z, rotY = 0, friction = 0.6) {
+  if (!C.world) return null;
+  return C.world.createCollider(
+    C.RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(yQuat(rotY))
+      .setFriction(friction).setRestitution(0.15).setCollisionGroups(groups(G.WORLD)),
+    C.body
+  );
+}
+
+class Batch {
+  constructor() { this.lists = new Map(); this.pieces = 0; }
+
+  add(key, geo, col = [1, 1, 1]) {
+    if (key === 'wood' || key === 'block') col = this.grain(geo, col);
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const n = g.attributes.position.count;
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = col[0]; arr[i * 3 + 1] = col[1]; arr[i * 3 + 2] = col[2]; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    g.clearGroups();
+    if (!this.lists.has(key)) this.lists.set(key, []);
+    this.lists.get(key).push(g);
+  }
+
+  // Varje träbit får en egen bit av texturen och en egen ton. Runda ben och pinnar
+  // får ådringen på längden.
+  grain(geo, col) {
+    const uv = geo.attributes.uv; if (!uv) return col;
+    const n = ++this.pieces, a = (n * 0.618) % 1, b = (n * 0.387) % 1, q = geo.type === 'CylinderGeometry' && geo.parameters;
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i), v = uv.getY(i);
+      if (q) uv.setXY(i, v * q.height + a, u * 6.283 * q.radiusBottom + b); else uv.setXY(i, u + a, v + b);
+    }
+    const k = 0.88 + ((n * 0.271) % 1) * 0.22;
+    return col.map((c) => c * k);
+  }
+
+  flush(scene) {
+    for (const [key, list] of this.lists) {
+      if (!list.length) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(list), MATERIALS[key]());
+      mesh.castShadow = !NO_SHADOW.has(key) && !(this.night && (key === 'wall' || key === 'ceiling'));
+      mesh.receiveShadow = !['lit', 'glass'].includes(key);
+      mesh.name = 'kok-' + key;
+      if (key === 'glass' || key === 'water') mesh.renderOrder = 2;
+      scene.add(mesh);
+    }
+    this.lists.clear();
+  }
+}
+// Väggar och tak ('wall', 'ceiling') kastar skugga: solen kommer bara in genom fönstren
+const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray']);
+
+// ===========================================================================
+// Geometrihjälp
+// ===========================================================================
+
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vs = new THREE.Vector3(1, 1, 1);
+
+export function place(geo, x, y, z, rotY = 0) {
+  geo.applyMatrix4(_m4.makeRotationY(rotY).setPosition(x, y, z));
+  return geo;
+}
+
+// Rund stång mellan två punkter
+export function rod(ax, ay, az, bx, by, bz, r = 0.01, seg = 6) {
+  _va.set(ax, ay, az); _vb.set(bx, by, bz);
+  const len = _va.distanceTo(_vb);
+  const g = new THREE.CylinderGeometry(r, r, len, seg, 1, false);
+  _vb.sub(_va).normalize();
+  _q.setFromUnitVectors(_up, _vb);
+  _va.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+  g.applyMatrix4(_m4.compose(_va, _q, _vs));
+  return g;
+}
+
+export function lathe(profile, x, y, z, seg = 20) {
+  return new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg).translate(x, y, z);
+}
+
+// Vänd trianglarna (icke-indexerad geometri) så att normalen pekar åt dir
+export function orient(g, dir) {
+  g.computeVertexNormals();
+  const n = g.attributes.normal;
+  if (n.getX(0) * dir[0] + n.getY(0) * dir[1] + n.getZ(0) * dir[2] >= 0) return g;
+  const p = g.attributes.position.array, u = g.attributes.uv?.array;
+  for (let t = 0; t < p.length / 9; t++) {
+    for (let k = 0; k < 3; k++) { const a = t * 9 + 3 + k, b = t * 9 + 6 + k; [p[a], p[b]] = [p[b], p[a]]; }
+    if (u) for (let k = 0; k < 2; k++) { const a = t * 6 + 2 + k, b = t * 6 + 4 + k; [u[a], u[b]] = [u[b], u[a]]; }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// Lokal ram för en möbel: (lx, lz) i möbelns ram, framsidan mot +z.
+export function frame(C, x, z, rotY = 0, y0 = 0) {
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+  return {
+    at,
+    add(key, geo, col) { if (C.B) C.B.add(key, place(geo, x, y0, z, rotY), col); },
+    box(key, w, h, d, lx, ly, lz, col, m = 1) { if (C.B) this.add(key, key === 'fabric' ? pad(w, h, d, lx, ly, lz) : box(w, h, d, lx, ly, lz, m), col); },
+    solid(hx, hy, hz, lx, ly, lz, rot = 0, fr = 0.6) {
+      const [wx, wz] = at(lx, lz);
+      return solid(C, hx, hy, hz, wx, y0 + ly, wz, rotY + rot, fr);
+    },
+    // Synlig låda som också är fast
+    both(key, w, h, d, lx, ly, lz, col, m = 1) {
+      this.box(key, w, h, d, lx, ly, lz, col, m);
+      this.solid(w / 2, h / 2, d / 2, lx, ly, lz);
+    },
+  };
+}

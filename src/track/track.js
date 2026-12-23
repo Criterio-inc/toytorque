@@ -305,7 +305,7 @@ export function buildTrackData(spec) {
 // Genväg: en öppen vägsträcka från huvudbanans punkt A via mellanpunkter till
 // punkt B. Byggs som ett eget "data"-objekt med samma form som huvudbanan så
 // att väg, vallar, ramper och hopp fungerar likadant. Spec:
-//   { from:[x,z], to:[x,z], via:[[x,z],...], r, roadHalf, elevation, gaps, ai, followGround, freeRoam }
+//   { from:[x,z], to:[x,z], via:[[x,z],...], r, roadHalf, elevation, gaps, ai, aiSpeed, aiSlow, followGround, freeRoam }
 // elevation/gaps anges som {at:[x,z]} på genvägen (eller andel 0..1).
 // ---------------------------------------------------------------------------
 function buildShortcut(main, sc, A, B, s) {
@@ -374,6 +374,7 @@ function buildShortcut(main, sc, A, B, s) {
   // Fart längs genvägen ur krökningen (datorförarna använder den)
   const line = new Float32Array(N);
   const lineSpeed = new Float32Array(N);
+  const inAir = (i) => isGap[i] && !sc.followGround && pts[i].y > 0.02;
   for (let i = 0; i < N; i++) {
     const a = pts[Math.max(0, i - 4)], b = pts[i], c = pts[Math.min(N - 2, i + 4)];
     const Ar = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
@@ -381,18 +382,19 @@ function buildShortcut(main, sc, A, B, s) {
     // Bara riktiga hopp (glapp ovanför golvet) körs i full fart. Glapp i
     // golvhöjd tar bara bort vallarna (av- och påfarter) och kan ligga i en
     // kurva; där gäller kurvfarten, annars kör datorn rakt ut ur böjen.
+    // En genväg som följer marken har inga hopp, bara öppningar: på en platå ligger de
+    // högt över noll, och utan undantaget gasade datorn rakt ut i korsningen.
     // aiSpeed (valfritt i nivådatan) är högsta fart för datorförarna på genvägen, till
     // exempel när ett hopp där slår runt de snabbaste bilarna i full fart. aiSlow
     // ([{ at: [x, z], r, speed }]) gör samma sak bara runt vissa punkter, till exempel krön.
     const slow = (sc.aiSlow || []).filter((q) => Math.hypot(b.x - q.at[0], b.z - q.at[1]) < q.r).map((q) => q.speed);
-    lineSpeed[i] = Math.min(sc.aiSpeed ?? 30, ...slow, isGap[i] && pts[i].y > 0.02 ? 30 : Math.sqrt((MU_REF * GRAVITY * 0.85) / Math.max(k, 1e-4)));
+    lineSpeed[i] = Math.min(sc.aiSpeed ?? 30, ...slow, inAir(i) ? 30 : Math.sqrt((MU_REF * GRAVITY * 0.85) / Math.max(k, 1e-4)));
   }
   // Inbromsning bakåt. I luften går det inte att bromsa: farten efter ett
   // hopp måste redan gälla vid hoppkanten, annars landar datorn för fort
   // inför en kurva och tvärbromsar sig i en snurr.
   for (let i = N - 2; i >= 0; i--) {
-    const air = isGap[i] && pts[i].y > 0.02;
-    lineSpeed[i] = Math.min(lineSpeed[i], air ? lineSpeed[i + 1] : Math.sqrt(lineSpeed[i + 1] ** 2 + 2 * 9 * spacing));
+    lineSpeed[i] = Math.min(lineSpeed[i], inAir(i) ? lineSpeed[i + 1] : Math.sqrt(lineSpeed[i + 1] ** 2 + 2 * 9 * spacing));
   }
   return {
     pts, tangents, normals, dist, length, N, roadHalf, spacing, isGap, isOpen, line, lineSpeed, bank, tanB,

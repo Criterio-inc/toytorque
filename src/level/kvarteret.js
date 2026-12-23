@@ -138,9 +138,12 @@ export const kvarteret = {
       // Den följer marken uppe på kullen, så att garaget står på vägen. Inga
       // kantstenar: i slänten svävade de över marken och bilar kilade in sig
       // under dem. Plankstaketen avgränsar genvägen.
-      // Datorförarna saktar in vid krönet: i full fart lättade de snabbaste bilarna i
-      // bakgårdens backe, flög över svängen och fastnade bakom häcken vid Elm Street.
-      { ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, aiSlow: [{ at: [40, 13.5], r: 2.5, speed: +(globalThis.process?.env.KA ?? 9) }, { at: [29, 23], r: 4, speed: +(globalThis.process?.env.KS ?? 9.5) }], followGround: true, freeRoam: true },
+      // Datorförarna saktar in före de två krönen: i full fart lättade de snabbaste
+      // bilarna, flög över svängen och fastnade bakom häcken vid Elm Street.
+      {
+        ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, followGround: true, freeRoam: true,
+        aiSlow: [{ at: [40, 13.5], r: 2.5, speed: 9 }, { at: [28, 24], r: 5.5, speed: 8 }],
+      },
     ],
   },
 
@@ -151,8 +154,8 @@ export const kvarteret = {
     ...coneRow(0.436, { lateral: 1.45, count: 5, gap: 0.8 }),
     // En badboll som studsar fram och tillbaka över gatan
     { kind: 'bigball', at: 0.762, along: 3, lateral: 1.5, color: 0xff5a4a, roll: { period: 7, speed: 3 } },
-    // Efter garagegenvägens utfart: mitt i den tvärstannade den som kom därifrån
-    ...canPyramid(0.515, { lateral: -1.2, base: 4 }),
+    // Bortom plywoodpuckeln: i garagegenvägens utfart tvärstannade den som kom därifrån
+    ...canPyramid(0.548, { lateral: -1.2, base: 4 }),
     ...cartonWall(0.757, { lateral: -1.25, across: 4, layers: 2 }),
   ],
 
@@ -272,7 +275,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
   };
   if (B) addTrackPaint(B, track, {
     centre, crosswalks,
-    manholes: [[idx(-12, MAPLE), 0.9], [idx(10, ELM), -0.8], [idx(OAK, -34), -0.8], [idx(18, ELM), 0.6], [idx(-6, ELM), -0.4], [idx(WEST, -30), -1.0], [idx(-22, ALLEY), 0.5], [idx(WEST, -20), 0.7]],
+    manholes: [[idx(-12, MAPLE), 0.9], [idx(10, ELM), -0.8], [idx(OAK, -34), -0.8], [idx(18, ELM), 0.6], [idx(-6, ELM), -0.4], [idx(WEST, -30), -1.0], [idx(-22, ALLEY), 0.5], [idx(WEST, -20), 0.7]].filter(([i]) => !raised(track.pts[i])),
   });
 
   // --- gator utanför banan -----------------------------------------------
