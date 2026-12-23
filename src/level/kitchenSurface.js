@@ -126,10 +126,10 @@ export const parquetMaterial = () => cached('m_parquet', () => surface('parquet'
     float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5), h2 = fract(h * 57.3);
     c *= 0.74 + h * 0.5; c = mix(c, c * vec3(1.06, 0.93, 0.8), h2);
     // Solblekt i stora fält, nött lack i stråken
-    c = mix(c, c * vec3(1.16, 1.12, 1.04) + 0.012, smoothstep(0.42, 0.7, big.g));
+    c = mix(c, c * vec3(1.12, 1.08, 1.0), smoothstep(0.42, 0.7, big.g));
     float worn = smoothstep(0.45, 0.75, big.r * 0.5 + mid.g * 0.5);
-    c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.12, 1.0, 0.84), worn * 0.3);
-    gN.a = clamp(gN.a + worn * 0.22 + (h2 - 0.5) * 0.1, 0.0, 1.0);`,
+    c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.2, 0.98, 0.74), worn * 0.2);
+    gN.a = clamp(gN.a + 0.08 + worn * 0.1 + (h2 - 0.5) * 0.1, 0.0, 1.0);`,
   rough: 'gN.a',
 }));
 
@@ -181,7 +181,7 @@ const beadMaps = () => cached('beadMaps', () => {
 const weaveMaps = () => cached('weaveMaps', () => {
   const S = 512, P = 8, r = rng(101), n = valueNoise(S, S, 7, 4, r), tw = Array.from({ length: 128 }, () => 0.84 + r() * 0.32);
   return build(S, 2.4, (x, y, i) => {
-    const a = Math.floor(x / P), b = Math.floor(y / P), u = (x % P) / P, v = (y % P) / P, over = (a + b) % 2, p = over ? v : u, q = over ? u : v, h = Math.sin(p * Math.PI) * (0.6 + 0.4 * Math.sin(q * Math.PI)), k = (0.26 + h * 0.3) * (over ? tw[b] : tw[64 + a]) * (0.92 + n[i] * 0.18);
+    const a = Math.floor(x / P), b = Math.floor(y / P), u = (x % P) / P, v = (y % P) / P, over = (a + b) % 2, p = over ? v : u, q = over ? u : v, h = Math.sin(p * Math.PI) * (0.6 + 0.4 * Math.sin(q * Math.PI)), k = (0.26 + h * 0.3) * (0.55 + 0.45 * (over ? tw[b] : tw[64 + a])) * (0.92 + n[i] * 0.18);
     return [h, k, k, k, 0.5];
   });
 });
@@ -212,21 +212,30 @@ export const MATERIALS = {
   brass: () => cached('m_brass', () => surface('brass', brushedMaps(), { metres: 0.2, relief: 0.06, roughness: 0.32, metalness: 0.95 })),
   black: () => cached('m_black', () => std({ roughness: 0.16, metalness: 0.2 })),
   ceramic: () => cached('m_cer', () => surface('ceramic', plasterMaps(), { metres: 0.7, relief: 0.05, roughness: 0.2 })),
-  fabric: () => cached('m_fab', () => surface('fabric', weaveMaps(), { metres: 0.16, relief: 0.8, roughness: 0.95, envMapIntensity: 0.6, color: 'c *= 2.0; c *= 0.84 + mid.g * 0.28;' })),
+  fabric: () => cached('m_fab', () => surface('fabric', weaveMaps(), { metres: 0.13, relief: 0.8, roughness: 0.95, envMapIntensity: 0.6, color: 'c *= 2.0; c *= 0.84 + mid.g * 0.28;' })),
   plant: () => cached('m_plant', () => surface('plant', paintMaps(), { metres: 0.2, relief: 0.35, roughness: 0.5, side: THREE.DoubleSide })),
   soil: () => cached('m_soil', () => surface('soil', plasterMaps(), { metres: 0.16, relief: 1.4, roughness: 1, color: 'c *= 1.2 + (t.a - 0.5) * 2.4;' })),
+  paper: () => cached('m_paper', () => surface('paper', brushedMaps(), { metres: 0.05, relief: 0.5, roughness: 0.95 })),
   rubber: () => cached('m_rub', () => surface('rubber', plasterMaps(), { metres: 0.3, relief: 0.5, roughness: 0.85 })),
   tile: () => cached('m_tile', () => surface('subway', subwayMaps(), { tri: false, relief: 0.7, roughness: 0.2, rough: 'gN.a', color: 'c *= 1.0;' })),
   wall: () => cached('m_wall', () => surface('wall', plasterMaps(), { metres: 0.6, relief: 0.34, roughness: 0.92, envMapIntensity: 0.8, color: 'c *= 2.0; c *= 0.95 + big.g * 0.09;' })),
   panel: () => cached('m_panel', () => surface('panel', beadMaps(), { metres: 0.36, relief: 0.8, roughness: 0.55, color: `
     c *= 2.0; c *= 0.94 + mid.g * 0.12;
     c = mix(c, c * vec3(0.62, 0.57, 0.5), smoothstep(0.3, 0.02, vW.y) * (0.25 + mid.b * 0.5)); // skor, moppar och bilar når längst ner` })),
-  ceiling: () => cached('m_ceil', () => surface('ceiling', plasterMaps(), { metres: 0.8, relief: 0.2, roughness: 0.95 })),
+  ceiling: () => cached('m_ceil', () => surface('ceiling', beadMaps(), { metres: 0.54, relief: 0.6, roughness: 0.8, color: 'c *= 2.0; c *= 0.93 + big.g * 0.13;' })),
   facade: () => sidingMaterial(),
   decal: () => cached('m_decal', () => std({ map: atlas(), roughness: 0.55 })),
   lit: () => cached('m_lit', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+  // Färdigräknade markskuggor (kitchenParts.js): multipliceras med det som ligger under
+  contact: () => cached('m_contact', () => new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
+  // Ljuspölar under lamporna på kvällen
+  pool: () => cached('m_pool', () => {
+    const [c, x] = canvas(128), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#777'); g.addColorStop(0.7, '#1c1c1c'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new THREE.MeshBasicMaterial({ map: toTex(c, { repeat: false }), vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  }),
   glass: () => cached('m_glass', () => std({ roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, envMapIntensity: 1.2 })),
-  water: () => cached('m_water', () => std({ roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.45, depthWrite: false, envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -3 })),
+  water: () => cached('m_water', () => std({ roughness: 0.03, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -3 })),
   tray: () => cached('m_tray', () => surface('tray', brushedMaps(), { metres: 0.5, relief: 0.2, roughness: 0.42, metalness: 0.85, offset: -4, color: 'c *= 2.0; c = mix(c, c * vec3(0.5, 0.42, 0.36), smoothstep(0.5, 0.8, mid.b * 0.6 + big.g * 0.4) * 0.7);' })),
 };
 

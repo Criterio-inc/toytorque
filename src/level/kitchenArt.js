@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { G, groups } from '../core/physics.js';
-import { rng, canvas, toTex, box, atlasPlane, artCache } from './artKit.js';
+import { rng, canvas, toTex, atlasPlane, artCache } from './artKit.js';
+import { plantTick } from './plants.js';
 import { cellUV } from './kitchenAtlas.js';
-import { rugTexture } from './kitchenSurface.js';
-import { cyl, rgb, kctx, solid, place, rod, lathe, orient, frame } from './kitchenParts.js';
-import { addFloors, notchedWall, addRoom, addWindow, doorFrame, addLeaf, addFlapDoor, addOpenDoors, addPatio, addInnerList, addSunPatch, addRadiator, addFrame } from './kitchenRoom.js';
+import { rugMaterial, woolMaterial } from './kitchenSurface.js';
+import { box, cyl, rgb, kctx, solid, place, rod, lathe, frame } from './kitchenParts.js';
+import { addFloors, addRoom, addWindow, addFlapDoor, addOpenDoors, addInnerList, addRadiator, addFrame, glow } from './kitchenRoom.js';
+import { addPatio } from './kitchenPatio.js';
+import { dressTrack } from './kitchenTrack.js';
 import { addCounterRun, addTallUnit, addCounterClutter, addIsland, addStool, addTable, addChair, addPendant, addSofa, addArmchair, addCoffeeTable, addTvBench, addBookshelf, addPlant, addDogBed, addBowls, addBench, addStepStool, addBroom, addGroceryBag, addCereal, addBookStack, SAGE, OAK, BRASSC } from './kitchenFurniture.js';
 
 const cached = artCache();
@@ -18,87 +21,6 @@ const cached = artCache();
 // Allt går genom en kontext (kctx). Utan scene byggs bara fysiken, utan
 // world bara grafiken. Statisk grafik samlas per material och slås ihop.
 // ---------------------------------------------------------------------------
-
-// ===========================================================================
-// Banans egna ytor: skärbrädan och bakplåten på hoppet, bokstaplarna under
-// ===========================================================================
-
-function addJumpDress(C, track) {
-  if (!C.B) return;
-  const { pts, normals, N, roadHalf, isGap, dist } = track;
-  const hw = roadHalf + 0.01;
-  // Hitta glappet och de två ramperna
-  let g0 = -1;
-  for (let i = 0; i < N; i++) if (!isGap[i] && isGap[(i + 1) % N]) g0 = i;
-  if (g0 < 0) return;
-  const surf = (key, from, to, col, uvFn) => {
-    for (let i = from; i !== to; i = (i + 1) % N) {
-      const j = (i + 1) % N;
-      if (isGap[i] || isGap[j]) continue;
-      const a = pts[i], b = pts[j], na = normals[i], nb = normals[j];
-      const ya = a.y + 0.008, yb = b.y + 0.008;
-      const P = [
-        [a.x + na.x * hw, ya, a.z + na.z * hw], [a.x - na.x * hw, ya, a.z - na.z * hw],
-        [b.x - nb.x * hw, yb, b.z - nb.z * hw], [b.x + nb.x * hw, yb, b.z + nb.z * hw],
-      ];
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute([...P[0], ...P[1], ...P[2], ...P[0], ...P[2], ...P[3]], 3));
-      const [u0, v0, u1, v1] = uvFn(i, j);
-      g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], 2));
-      C.B.add(key, orient(g, [0, 1, 0]), col);
-    }
-  };
-  // Upp: från där rampen börjar till kanten
-  let r0 = g0;
-  while (pts[(r0 - 1 + N) % N].y > 0.015) r0 = (r0 - 1 + N) % N;
-  const [bu0, bv0, bu1, bv1] = cellUV('board');
-  const L0 = dist[g0] - dist[r0];
-  surf('overlay', r0, g0, [1, 1, 1], (i, j) => [bu0, bv0 + ((dist[i] - dist[r0]) / L0) * (bv1 - bv0), bu1, bv0 + ((dist[j] - dist[r0]) / L0) * (bv1 - bv0)]);
-  // Ner: bakplåt i stål
-  let g1 = (g0 + 1) % N;
-  while (isGap[g1]) g1 = (g1 + 1) % N;
-  let e1 = g1;
-  while (pts[(e1 + 1) % N].y > 0.015) e1 = (e1 + 1) % N;
-  surf('tray', g1, e1, rgb(0x6d7177), () => [0, 0, 1, 1]);
-  // Bakplåtens kant och skärbrädans saftränna som tunna lister
-  for (const s of [-1, 1]) {
-    for (let i = g1; i !== e1; i = (i + 1) % N) {
-      const a = pts[i], b = pts[(i + 1) % N], n = normals[i];
-      C.B.add('steel', rod(a.x + n.x * hw * s, a.y + 0.02, a.z + n.z * hw * s, b.x + n.x * hw * s, b.y + 0.02, b.z + n.z * hw * s, 0.012, 6), rgb(0x8a8e94));
-    }
-  }
-  // Sidorna: bokstaplar (horisontella ränder i fast höjd)
-  const [su0, sv0, su1, sv1] = cellUV('bookstack');
-  const sideRun = (from, to) => {
-    for (let i = from; i !== to; i = (i + 1) % N) {
-      const j = (i + 1) % N;
-      if (isGap[i] || isGap[j]) continue;
-      const a = pts[i], b = pts[j];
-      if (a.y < 0.012 && b.y < 0.012) continue;
-      for (const s of [-1, 1]) {
-        const na = normals[i], nb = normals[j], o = hw + 0.004;
-        const A = [a.x + na.x * o * s, a.z + na.z * o * s], Bp = [b.x + nb.x * o * s, b.z + nb.z * o * s];
-        const vA = sv0 + (a.y / 0.5) * (sv1 - sv0), vB = sv0 + (b.y / 0.5) * (sv1 - sv0);
-        const uA = su0 + ((dist[i] % 3) / 3) * (su1 - su0), uB = uA + ((dist[j] - dist[i]) / 3) * (su1 - su0);
-        const g = new THREE.BufferGeometry();
-        const pos = [A[0], 0, A[1], Bp[0], 0, Bp[1], Bp[0], b.y, Bp[1], A[0], 0, A[1], Bp[0], b.y, Bp[1], A[0], a.y, A[1]];
-        const uv = [uA, sv0, uB, sv0, uB, vB, uA, sv0, uB, vB, uA, vA];
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        C.B.add('decal', orient(g, [na.x * s, 0, na.z * s]), [1, 1, 1]);
-      }
-    }
-  };
-  sideRun(r0, g0);
-  sideRun(g1, e1);
-  // Fronterna mot glappet
-  for (const [i, dir] of [[g0, 1], [g1, -1]]) {
-    const p = pts[i], t = track.tangents[i];
-    const g = atlasPlane(hw * 2, p.y, [su0, sv0, su1, sv0 + (p.y / 0.5) * (sv1 - sv0)]);
-    g.translate(0, p.y / 2, 0).rotateY(Math.atan2(t.x, t.z) + (dir > 0 ? 0 : Math.PI)).translate(p.x + t.x * 0.004 * dir, 0, p.z + t.z * 0.004 * dir);
-    C.B.add('decal', g, [1, 1, 1]);
-  }
-}
 
 // ===========================================================================
 // Lösa saker: frukt, boll, mugg och servettrulle
@@ -176,8 +98,8 @@ function addRoll(C, { x, z, y0 = 0, rotY = 0, r = 0.04, len = 0.1, color = 0xfff
 // Hela köket
 // ===========================================================================
 
-export function buildKitchen({ scene, world, RAPIER, track, K }) {
-  const C = kctx(scene, world, RAPIER);
+export function buildKitchen({ scene, world, RAPIER, track, K, night = false }) {
+  const C = kctx(scene, world, RAPIER, night);
   const R = K.ROOM;
   const { NZ, SZ, EX, WX, BAR, DX, SN, SX, ISL } = K;
   const PI = Math.PI;
@@ -185,8 +107,18 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
   // Dörrhålen ut mot altanen (karmen inräknad)
   const A = K.ALTAN;
   const gaps = [{ x: A.doors.x, w: A.doors.w + 0.14, h: 2.17 }, { x: A.flap.x, w: A.flap.door + 0.14, h: 2.12 }];
+  const windows = [
+    { x: -16.1, z: R.z0, w: 1.6, h: 1.1, sill: 1.05 }, // över diskbänken
+    { x: 2.2, z: R.z0, w: 2.2, h: 1.45, sill: 0.85, mullions: 2, curtains: true }, { x: 10.8, z: R.z0, w: 2.2, h: 1.45, sill: 0.85, mullions: 2, curtains: true },
+    { x: R.x0, z: -9.6, rotY: PI / 2, w: 1.2, h: 1.0, sill: 1.1 }, { x: R.x0, z: 8.5, rotY: PI / 2, w: 1.6, h: 1.4, sill: 0.85, curtains: true },
+    { x: R.x1, z: 9.8, rotY: -PI / 2, w: 1.6, h: 1.4, sill: 0.85, curtains: true },
+    { x: -4.0, z: R.z1, rotY: PI, w: 1.8, h: 1.4, sill: 0.85, curtains: true }, { x: 6.0, z: R.z1, rotY: PI, w: 1.8, h: 1.4, sill: 0.85, curtains: true },
+  ];
+  // Takfönstren sitter så att solfläckarna hamnar på banan
+  const skylights = [[-16, 6.2], [-12, -1.7], [-12, -9.2], [-4, -9.3], [4, -9.3], [8, -0.2], [0, 4], [0, 10], [-8, 11.6], [12, 8.4]];
   addFloors(C, R, [R.x0, 1.0, R.z0, 6.6]);
-  addRoom(C, R, gaps);
+  const lamps = addRoom(C, R, gaps, windows, skylights);
+  for (const w of windows) addWindow(C, w);
 
   // --- norra väggen: bänkskåp, diskho under fönstret, spis med fläkt -------
   const D = 'doors', DR = 'drawers';
@@ -210,8 +142,6 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
   addTallUnit(C, { x: -7.9, z: R.z0, kind: 'oven' });
   addTallUnit(C, { x: -7.3, z: R.z0, kind: 'pantry' });
   addTallUnit(C, { x: -6.63, z: R.z0, w: 0.72, kind: 'fridge' });
-  addWindow(C, { x: -16.1, z: R.z0, w: 1.6, h: 1.1, sill: 1.05, mullions: 1 });
-  addWindow(C, { x: R.x0, z: -9.6, rotY: PI / 2, w: 1.2, h: 1.0, sill: 1.1, mullions: 1 });
 
   addCounterClutter(C, {
     x: -14.1, z: R.z0,
@@ -225,7 +155,6 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
 
   // --- norra väggens matsalsdel: fönster, element, bokhylla med kokböcker ---
   for (const wx of [2.2, 10.8]) {
-    addWindow(C, { x: wx, z: R.z0, w: 2.2, h: 1.45, sill: 0.85, mullions: 2, curtains: true });
     addRadiator(C, { x: wx, z: R.z0, w: 1.8 });
   }
   addBookshelf(C, { x: 6.5, z: R.z0, w: 1.8, h: 1.9 });
@@ -238,7 +167,7 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
   addBookStack(C, { x: K.jump.lip - 1.2, z: NZ + track.roadHalf + 0.4, rotY: 0.4, n: 6, seed: 2 });
   addBookStack(C, { x: K.jump.lip + 1.4, z: NZ + track.roadHalf + 0.45, rotY: -0.3, n: 3, seed: 5 });
   if (C.B) C.B.add('wood', place(box(0.42, 0.02, 0.3, 0, 0, 0).rotateX(-1.05).translate(0, 0.16, 0.06), K.jump.lip + 0.3, 0, NZ + track.roadHalf + 0.88, 0.2), rgb(0xd8b07a));
-  addJumpDress(C, track);
+  dressTrack(C, track);
 
   // --- östra väggen: dörr ut mot hallen, tavla ---------------------------
   if (C.B) {
@@ -251,7 +180,6 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
     F.box('lacquer', 0.8, 0.7, 0.012, 0, 0.55, 0.045, rgb(0xeae7e0));
   }
   addFrame(C, { x: R.x1, y: 1.5, z: 6.2, rotY: -PI / 2, w: 0.9, h: 0.7, art: 'art2' });
-  addWindow(C, { x: R.x1, z: 9.8, rotY: -PI / 2, w: 1.6, h: 1.4, sill: 0.85, mullions: 1, curtains: true });
 
   // --- frukostbaren vid östra mittgången: barbord och tre barstolar --------
   {
@@ -312,10 +240,7 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
     world.__surfaces.set(col.handle, { grip: 0.88 });
   }
   if (C.scene) {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(rug.w, rug.d).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map: rugTexture(), roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -2 })
-    );
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(rug.w, rug.d).rotateX(-Math.PI / 2), rugMaterial());
     m.position.set(rug.x, 0.0075, rug.z);
     m.receiveShadow = true;
     scene.add(m);
@@ -338,14 +263,11 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
       F.add('black', cyl(0.14, 0.15, 0.03, 0, 0, 0, 18), rgb(0x1e1e1e));
       F.add('black', rod(0, 0.03, 0, 0, 1.5, 0, 0.012), rgb(0x1e1e1e));
       F.add('fabric', lathe([[0.12, 0], [0.18, 0], [0.13, 0.26], [0.09, 0.26]], 0, 1.42, 0, 20), rgb(0xf1e6cf));
-      F.add('lit', new THREE.SphereGeometry(0.04, 10, 8).translate(0, 1.5, 0), [2, 1.8, 1.4]);
+      F.add('lit', new THREE.SphereGeometry(0.04, 10, 8).translate(0, 1.5, 0), glow(C, 1.2));
     }
   }
   if (C.scene) {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.6, 2.6).rotateX(-Math.PI / 2),
-      cached('livingRug', () => new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -2 }))
-    );
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6).rotateX(-Math.PI / 2), woolMaterial());
     m.position.set(13.2, 0.0075, 6.6);
     m.receiveShadow = true;
     scene.add(m);
@@ -354,16 +276,11 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
   // --- södra väggen: altandörrar, fönster, husdjurshörnan -------------------
   addOpenDoors(C, { x: A.doors.x, z: R.z1, w: A.doors.w });
   addFlapDoor(C, { x: A.flap.x, z: R.z1, flap: A.flap });
-  addPatio(C, R, A, gaps);
+  const live = addPatio(C, R, A, gaps, windows);
   if (!track.freeRoam) addInnerList(C, track, 8); // öppen bana: ingen list att ersätta
-  addWindow(C, { x: -4.0, z: R.z1, rotY: PI, w: 1.8, h: 1.4, sill: 0.85, mullions: 1, curtains: true });
-  addWindow(C, { x: 6.0, z: R.z1, rotY: PI, w: 1.8, h: 1.4, sill: 0.85, mullions: 1, curtains: true });
   addRadiator(C, { x: -4.0, z: R.z1, rotY: PI, w: 1.4 });
   addRadiator(C, { x: 6.0, z: R.z1, rotY: PI, w: 1.4 });
   addFrame(C, { x: 1.0, y: 1.5, z: R.z1, rotY: PI, w: 0.7, h: 0.9, art: 'art1' });
-  addSunPatch(C, { x0: -14.0, x1: -10.8, z0: 8.6, z1: R.z1, skew: 1.4 });
-  addSunPatch(C, { x0: -5.0, x1: -3.0, z0: 10.2, z1: R.z1 - 0.3, skew: 0.8 });
-  addSunPatch(C, { x0: 5.0, x1: 7.0, z0: 10.2, z1: R.z1 - 0.3, skew: 0.8 });
   const spill = K.spill;
   addBowls(C, { x: (spill.x0 + spill.x1) / 2 + 0.6, z: R.z1 - 0.45, rotY: PI });
   addPlant(C, { x: R.x0 + 0.55, z: R.z1 - 0.55, size: 1.25, seed: 6 });
@@ -388,9 +305,9 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
         if (k === 0) shape.moveTo(px, pz); else shape.lineTo(px, pz);
       }
       const g = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(cx, 0.0085, SZ + 0.15);
-      C.B.add('water', g, rgb(0xcfe6f5));
+      C.B.add('water', g, [0.05, 0.045, 0.04]); // vatten mörknar golvet och speglar fönstren
       // Strimma från skålen
-      C.B.add('water', new THREE.PlaneGeometry(0.35, 1.4).rotateX(-Math.PI / 2).translate(cx + 0.5, 0.0085, R.z1 - 1.0), rgb(0xcfe6f5));
+      C.B.add('water', new THREE.PlaneGeometry(0.35, 1.4).rotateX(-Math.PI / 2).translate(cx + 0.5, 0.0085, R.z1 - 1.0), [0.05, 0.045, 0.04]);
     }
   }
 
@@ -408,7 +325,6 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
     addFrame(C, { x: R.x0, y: 1.5, z: -0.5, rotY: PI / 2, w: 0.7, h: 0.9, art: 'art3' });
     addFrame(C, { x: R.x0, y: 1.45, z: 0.6, rotY: PI / 2, w: 0.5, h: 0.6, art: 'art1' });
   }
-  addWindow(C, { x: R.x0, z: 8.5, rotY: PI / 2, w: 1.6, h: 1.4, sill: 0.85, mullions: 1, curtains: true });
   addRadiator(C, { x: R.x0, z: 8.5, rotY: PI / 2, w: 1.4 });
 
   // --- köksön i fickan mellan gångarna, med barstolar ----------------------
@@ -480,7 +396,12 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
     }
   }
 
+  // Kvällen: ljuspölar på golvet under taklamporna och pendlarna
+  if (C.B && night) for (const [x, z, r, k] of [...lamps.map(([x, z]) => [x, z, 1.7, 0.16]), [T.x, T.z, 2.6, 0.3], [IX, IZ, 2.2, 0.24], [10.5, -5.9, 2, 0.24], [18.6, 8.6, 2, 0.4]]) {
+    C.B.add('pool', new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-PI / 2).translate(x, 0.012, z), [k, k * 0.68, k * 0.36]);
+  }
   C.B?.flush(C.scene);
+  if (C.scene) scene.userData.tick = plantTick(live);
 
   // --- lösa saker vid vägkanten ----------------------------------------------
   const loose = [];
@@ -493,6 +414,5 @@ export function buildKitchen({ scene, world, RAPIER, track, K }) {
   { const p = edge(-14.5, ISL, -1, 0.3); loose.push(addToyBall(C, { x: p.x, z: p.z, y0: p.y })); }
   { const p = edge(-2.5, SZ, -1, 0.3); loose.push(addRoll(C, { x: p.x, z: p.z, y0: p.y, rotY: 0.6, r: 0.04, len: 0.1, color: 0xf6f3ea, cup: true })); }
   { const p = edge(EX, -6.5, 1, 0.3); loose.push(addRoll(C, { x: p.x, z: p.z, y0: p.y, rotY: 1.2, r: 0.025, len: 0.22, color: 0xe9e0cf })); }
-  void ISL;
   return loose.filter((p) => p && p.body);
 }

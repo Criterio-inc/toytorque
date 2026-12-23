@@ -49,23 +49,29 @@ export const kitchen = {
   name: 'Köket',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
-  sky: 0xf3ead8,
-  fog: { near: 26, far: 70, color: 0xf1e7d6 },
+  indoor: true, // mjuk skugga under bilarna där solen inte når (vehicle/carShade.js)
+  sky: 0xdfe7e2,
+  fog: { near: 60, far: 240, color: 0xd9e2dc },
+  skyDome: { top: 0x4f8fd6, horizon: 0xdbe7e4, cloud: 0xfffaf0, cloudShade: 0xb4c0c8, coverage: 0.42 },
   lighting: {
-    // Lågt ljus in från fönstren: möbler och lister kastar långa skuggor över golvet
-    sun: { color: 0xffe2b8, intensity: 3.4, offset: [-18, 14, 12] },
-    hemi: { sky: 0xfff3e2, ground: 0x8a7458, intensity: 0.5 },
-    shadow: { range: 18, size: 2048 },
-    exposure: 0.84, // det ljusa golvet blev annars helt vitt och rutmönstret försvann
-    envIntensity: 0.6,
+    // Solen når bara in genom fönster, dörrar och takfönster. Resten av rummet lever på
+    // det mjuka ljuset från himlen, som studsar varmt mot golvet.
+    sun: { color: 0xffdfb0, intensity: 7.5, offset: [-18, 14, 12] },
+    hemi: { sky: 0xf4f1ea, ground: 0xa98a64, intensity: 1.35 },
+    shadow: { at: [0, 1.5], range: 26, size: 3072 },
+    exposure: 0.95,
+    envIntensity: 0.5,
   },
-  look: { ao: 0.9, contrast: 1.2, saturation: 1.22, bloom: 0.3 },
+  look: { ao: 0, contrast: 1.12, saturation: 1.08, bloom: 0.26, vignette: 0.2, sharpen: 0.1 }, // hörnskuggorna är färdigräknade (contact i kitchenParts.js)
   floor: { size: 44 },
 
-  // Låga lister i ljus ek som kantvallar
-  trackTheme: {
-    road: '#b8a58a', roadRough: 0.5, side: 0xc89a62, pillar: 0x9a7448,
-    barrierA: 0xd8b98c, barrierB: 0xc4a172,
+  // Golvet är vägen, och platåns och hoppets skivor, böcker och lister ritas av kitchenTrack.js
+  trackTheme: { covered: true, ownEdges: true, road: '#b8a58a', roadRough: 0.5, lineLift: 0.012 },
+
+  // Kvällen: taklamporna är tända och det skymmer utanför (level/evening.js)
+  evening: {
+    look: { ao: 0, contrast: 1.12, bloom: 0.4, warmth: 0.02 },
+    lighting: { sun: { color: 0xffc98a, intensity: 1.5, offset: [-3, 16, 4] }, hemi: { sky: 0xffd9ac, ground: 0x7a5a3c, intensity: 0.6 }, exposure: 1.0, envIntensity: 0.28, envFromSky: false, shadow: { at: [0, 1.5], range: 26, size: 3072 } },
   },
 
   track: {
@@ -134,6 +140,6 @@ export const kitchen = {
   props: [],
 
   environment({ scene, world, RAPIER, track }) {
-    return buildKitchen({ scene, world, RAPIER, track, K: KITCHEN });
+    return buildKitchen({ scene, world, RAPIER, track, K: KITCHEN, night: this.night });
   },
 };

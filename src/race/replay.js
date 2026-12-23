@@ -258,8 +258,8 @@ export class Replay {
 
     this._direct(dt, sdt);
     const root = this.cars[this.focus].model.root;
-    g.sun.target.position.copy(root.position);
-    g.sun.position.copy(root.position).add(g.sunOffset);
+    g.sun.target.position.copy(g.sunAt ?? root.position);
+    g.sun.position.copy(g.sunAt ?? root.position).add(g.sunOffset);
     this._updateUi();
     // Samma motor som i loppet: skärpan ligger på bilen som reprisen följer
     g.levelGroup.userData.tick?.(g.clock.elapsedTime, g);

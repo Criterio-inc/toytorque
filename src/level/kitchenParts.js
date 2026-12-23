@@ -31,7 +31,32 @@ export function kctx(scene, world, RAPIER, night = false) {
   };
 }
 
+// Mjuk markskugga som räknas en gång i stället för varje bildruta: mörkast mitt under
+// saken och borta en bit utanför. Färgen multipliceras med golvet.
+const strip3 = (h, m) => [-h - m, -h, h, h + m];
+export function contact(C, hx, hz, x, z, rotY = 0, { dark = 0.5, soft = 0.12, y = 0.0105 } = {}) {
+  if (!C.B) return;
+  const X = strip3(Math.max(0.005, hx - soft * 0.3), soft), Z = strip3(Math.max(0.005, hz - soft * 0.3), soft), P = [], K = [], I = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { P.push(X[i], y, Z[j]); const k = i % 3 && j % 3 ? dark : 1; K.push(k, k, k); }
+  // Hörnen delas så att de tonar runt, inte över diagonalen
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const a = j * 4 + i, b = a + 1, c = a + 5, d = a + 4; if ((i === 0 && j === 0) || (i === 2 && j === 2)) I.push(a, d, c, a, c, b); else I.push(a, d, b, b, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals();
+  C.B.add('contact', place(g, x, 0, z, rotY));
+}
+// En yta som tonar från mörk (kanten a-b) till ingenting (kanten c-d), längs väggar och tak
+export function fade(C, a, b, c, d, dark) {
+  if (!C.B) return;
+  const g = new THREE.BufferGeometry(), k = [dark, dark, dark], o = [1, 1, 1];
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([...k, ...k, ...o, ...k, ...o, ...o], 3));
+  C.B.add('contact', g);
+}
+
 export function solid(C, hx, hy, hz, x, y, z, rotY = 0, friction = 0.6) {
+  // Allt fast som står på golvet eller svävar strax över det skuggar golvet under sig
+  const low = y - hy;
+  if (C.B && y + hy > 0.03 && low < 0.9 && hx < 12 && hz < 12) contact(C, hx, hz, x, z, rotY, { dark: 1 - 0.55 * Math.exp(-Math.max(0, low) * 2.2), soft: 0.13 + Math.max(0, low) * 0.5 });
   if (!C.world) return null;
   return C.world.createCollider(
     C.RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation(yQuat(rotY))
@@ -46,12 +71,14 @@ class Batch {
   add(key, geo, col = [1, 1, 1]) {
     if (key === 'wood' || key === 'block') col = this.grain(geo, col);
     const g = geo.index ? geo.toNonIndexed() : geo;
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && k !== 'color') g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
+    if (key === 'contact') { if (!this.lists.has(key)) this.lists.set(key, []); this.lists.get(key).push(g); return; }
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { arr[i * 3] = col[0]; arr[i * 3 + 1] = col[1]; arr[i * 3 + 2] = col[2]; }
+    const own = g.attributes.color?.array; // egen skuggning per hörn (gardinernas veck) multipliceras in
+    for (let i = 0; i < n * 3; i++) arr[i] = col[i % 3] * (own ? own[i] : 1);
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     g.clearGroups();
     if (!this.lists.has(key)) this.lists.set(key, []);
@@ -76,8 +103,9 @@ class Batch {
       if (!list.length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(list), MATERIALS[key]());
       mesh.castShadow = !NO_SHADOW.has(key) && !(this.night && (key === 'wall' || key === 'ceiling'));
-      mesh.receiveShadow = !['lit', 'glass'].includes(key);
+      mesh.receiveShadow = !['lit', 'glass', 'pool', 'contact'].includes(key);
       mesh.name = 'kok-' + key;
+      if (key === 'contact') mesh.renderOrder = 1; // före pölen, bilarna och glaset
       if (key === 'glass' || key === 'water') mesh.renderOrder = 2;
       scene.add(mesh);
     }
@@ -85,7 +113,7 @@ class Batch {
   }
 }
 // Väggar och tak ('wall', 'ceiling') kastar skugga: solen kommer bara in genom fönstren
-const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray']);
+const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray', 'pool', 'soil', 'contact']);
 
 // ===========================================================================
 // Geometrihjälp

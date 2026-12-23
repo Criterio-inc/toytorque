@@ -618,9 +618,10 @@ export class Game {
     this.post.setFocus(root.position);
 
     // Skuggkameran följer bilen så skuggorna blir skarpa
-    this.sun.target.position.copy(root.position);
+    const sunAt = this.sunAt ?? root.position;
+    this.sun.target.position.copy(sunAt);
     if (this.carLamp?.parent) this.carLamp.position.set(root.position.x, root.position.y + 1.1, root.position.z);
-    this.sun.position.copy(root.position).add(this.sunOffset);
+    this.sun.position.copy(sunAt).add(this.sunOffset);
 
     if (this.racer.lap !== this.lastLap) {
       this.lastLap = this.racer.lap;

@@ -194,7 +194,7 @@ export function atlas() {
     // Bokryggar i bokhyllan (stående böcker)
     at('spines', (w, h) => {
       ctx.fillStyle = '#3b2b1f'; ctx.fillRect(0, 0, w, h);
-      const cols = ['#b23a2e', '#2f5d8a', '#e0b23c', '#3e7d4f', '#7a3f6e', '#d9683a', '#1f2f45', '#efe6d2', '#c94f6d', '#5a7fa8', '#8a8f2e'];
+      const cols = ['#7d3227', '#2c4a68', '#ae8a3a', '#3b5f45', '#583a52', '#9c5636', '#1f2b3a', '#d8cdb6', '#86475a', '#5d7388', '#6b6b34'];
       let x = 0;
       while (x < w) {
         const bw = 14 + r() * 26, bh = h * (0.7 + r() * 0.3);
