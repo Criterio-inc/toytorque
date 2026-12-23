@@ -308,7 +308,12 @@ export function makeGround(scene, world, RAPIER, { size, visual = 700, grip = 0.
     world.__surfaces.set(col.handle, { grip });
   }
   if (!scene) return;
-  const outer = new THREE.Mesh(flatLane(new THREE.PlaneGeometry(visual, visual).rotateX(-Math.PI / 2)), turfMaterial());
+  // Runt terrängen ligger gräset som en ram. En hel yta stack upp genom vägen i de doserade
+  // kurvorna, där vägens insida ligger lägre än den plana marken.
+  const V = visual / 2, I = ground ? ground.half - 0.5 : 0;
+  const sheets = ground ? [[-V, -V, V, -I], [-V, I, V, V], [-V, -I, -I, I], [I, -I, V, I]] : [[-V, -V, V, V]];
+  const planes = sheets.map(([x0, z0, x1, z1]) => new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2));
+  const outer = new THREE.Mesh(flatLane(mergeGeometries(planes)), turfMaterial());
   outer.receiveShadow = true;
   scene.add(outer);
   if (!ground) return;
@@ -394,15 +399,15 @@ export function addTrackPaint(B, track, { centre, crosswalks = [], manholes = []
     B.add('paint', g, yellow);
   }
   // Övergångsställen: breda vita balkar i färdriktningen
-  for (const idx of crosswalks) {
-    const p = pts[idx], t = tangents[idx], n = normals[idx];
-    for (let k = -3; k <= 3; k++) {
-      const c = { x: p.x + n.x * k * 0.58, z: p.z + n.z * k * 0.58 };
-      const hw = 0.2, hl = 0.9;
-      B.add('paint', groundQuad(
-        c.x + n.x * hw - t.x * hl, c.z + n.z * hw - t.z * hl, c.x - n.x * hw - t.x * hl, c.z - n.z * hw - t.z * hl,
-        c.x - n.x * hw + t.x * hl, c.z - n.z * hw + t.z * hl, c.x + n.x * hw + t.x * hl, c.z + n.z * hw + t.z * hl, p.y + 0.02), white);
-    }
+  // De byggs av vägens egna punkter och följer därför dosering och backe.
+  const bars = Math.max(1, Math.round(0.9 / track.spacing));
+  for (const idx of crosswalks) for (let k = -3; k <= 3; k++) for (let i = idx - bars; i < idx + bars; i++) {
+    const [a1, a2, b2, b1] = [[i, 0.2], [i, -0.2], [i + 1, -0.2], [i + 1, 0.2]].map(([j, w]) => track.poseAt((j + track.N) % track.N, k * 0.58 + w));
+    const g = groundQuad(a1.x, a1.z, a2.x, a2.z, b2.x, b2.z, b1.x, b1.z, 0), q = g.attributes.position;
+    // Där doseringen börjar är vägens rutor vridna och når högre än sina hörn
+    const j = (i + 1 + track.N) % track.N, twist = Math.abs(bankY(track, j, track.roadHalf) - bankY(track, (i + track.N) % track.N, track.roadHalf)) * 0.6;
+    [a1, a2, b2, a1, b2, b1].forEach((c, v) => q.setY(v, c.y + 0.02 + twist));
+    B.add('paint', g, white);
   }
   for (const [idx, lat] of manholes) {
     const p = track.poseAt(idx, lat);
@@ -453,6 +458,13 @@ export function addTrackSidewalks(B, track, ok) {
   if (B && list.length) B.add('concrete', mergeGeometries(list), [0.98, 0.97, 0.95]);
 }
 
+// Lutar en låda i längdled (z): kantsten i en backe följer backen i stället för att bli en trappa
+function tilt(g, slope) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + p.getZ(i) * slope);
+  return g;
+}
+
 // Gata utanför banan (rak, axelparallell): asfalt, kantsten och trottoar.
 // free(x, z, what) får säga nej nära banan och korsningar.
 export function addStreet(B, world, RAPIER, { a, b, half = 2, free }) {
@@ -480,7 +492,10 @@ export function addStreet(B, world, RAPIER, { a, b, half = 2, free }) {
     for (const side of [1, -1]) {
       const kx = cx + nx * side * (half + 0.125), kz = cz + nz * side * (half + 0.125);
       if (free(kx, kz, 'curb')) {
-        if (B) B.add('concrete', box(0.25, 0.15, step, 0, 0.075, 0, { m: 1.5 }).rotateY(rot).translate(kx, groundY(kx, kz), kz), [0.9, 0.89, 0.86]);
+        if (B) {
+          const y0 = groundY(kx - tx * step / 2, kz - tz * step / 2), y1 = groundY(kx + tx * step / 2, kz + tz * step / 2);
+          B.add('concrete', tilt(box(0.25, 0.15, step, 0, 0.075, 0, { m: 1.5 }), (y1 - y0) / step).rotateY(rot).translate(kx, (y0 + y1) / 2, kz), [0.9, 0.89, 0.86]);
+        }
         if (run[side] !== null && sloped(s)) flush(side, s);
         if (run[side] === null) run[side] = s;
       } else flush(side, s);
@@ -1461,14 +1476,14 @@ export function addTrackCurb(B, world, RAPIER, { track, i0, i1, side, h = track.
   for (let k = 0; k < count; k += 3) {
     const i = (i0 + k) % N, j = (i0 + Math.min(k + 3, count)) % N;
     const ea = edge3(track, i, off * side), eb = edge3(track, j, off * side);
-    bits.push({ x: (ea.x + eb.x) / 2, z: (ea.z + eb.z) / 2, y: (ea.y + eb.y) / 2, len: Math.hypot(eb.x - ea.x, eb.z - ea.z) + 0.05, rot: Math.atan2(eb.x - ea.x, eb.z - ea.z) });
+    bits.push({ x: (ea.x + eb.x) / 2, z: (ea.z + eb.z) / 2, y: (ea.y + eb.y) / 2, rise: eb.y - ea.y, len: Math.hypot(eb.x - ea.x, eb.z - ea.z) + 0.05, rot: Math.atan2(eb.x - ea.x, eb.z - ea.z) });
   }
   // En ritad kantsten får inte bli en ensam bit i gräset. Med kollision står varje bit kvar.
   const open = world ? bits.map((p) => ok(p.x, p.z)) : longRuns(bits.length, (k) => ok(bits[k].x, bits[k].z), 4);
-  bits.forEach(({ x, y, z, len, rot }, k) => {
+  bits.forEach(({ x, y, z, len, rot, rise }, k) => {
     if (!open[k]) return;
     if (world) boxCollider(world, RAPIER, body, t / 2, h / 2, len / 2, x, y + h / 2, z, rot, 0.3);
-    if (B) B.add(key, box(t, h, len, 0, h / 2, 0, { m: 1.5 }).rotateY(rot).translate(x, y, z), colors[stripe++ % colors.length]);
+    if (B) B.add(key, tilt(box(t, h, len, 0, h / 2, 0, { m: 1.5 }), rise / len).rotateY(rot).translate(x, y, z), colors[stripe++ % colors.length]);
   });
 }
 
