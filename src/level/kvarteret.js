@@ -63,7 +63,7 @@ export const kvarteret = {
   lighting: {
     // Låg eftermiddagssol: långa skuggor från träd och hus över vägen
     sun: { color: 0xffdcaa, intensity: 5,  offset: [-24, 15, 13] },
-    hemi: { sky: 0xd6d8d8, ground: 0x70664a, intensity: 0.8 },
+    hemi: { sky: 0xd6d8d8, ground: 0x7a7058, intensity: 1.15 },
     exposure: 0.94,
     envIntensity: 0.6,
     envFromSky: true,
@@ -73,7 +73,8 @@ export const kvarteret = {
   look: { ao: 0, contrast: 1.08, saturation: 1.05, warmth: 0.02, bloom: 0.26 },
   floor: { size: 180 },
 
-  trackTheme: { road: '#505154', roadRough: 0.92, side: 0xa58358, pillar: 0x8a6b45, barrierA: 0xc9c6bf, barrierB: 0xbfbcb4 },
+  // covered: gatorna har egen asfalt, betong och jord ovanpå hela vägen (addTrackSurfaces)
+  trackTheme: { covered: true, road: '#505154', roadRough: 0.92, side: 0xa58358, pillar: 0x8a6b45, barrierA: 0xc9c6bf, barrierB: 0xbfbcb4 },
 
   track: {
     scale: 1,
@@ -137,7 +138,9 @@ export const kvarteret = {
       // Den följer marken uppe på kullen, så att garaget står på vägen. Inga
       // kantstenar: i slänten svävade de över marken och bilar kilade in sig
       // under dem. Plankstaketen avgränsar genvägen.
-      { ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, followGround: true, freeRoam: true },
+      // Datorförarna saktar in vid krönet: i full fart lättade de snabbaste bilarna i
+      // bakgårdens backe, flög över svängen och fastnade bakom häcken vid Elm Street.
+      { ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, aiSlow: [{ at: [40, 13.5], r: 2.5, speed: +(globalThis.process?.env.KA ?? 9) }, { at: [29, 23], r: 4, speed: +(globalThis.process?.env.KS ?? 9.5) }], followGround: true, freeRoam: true },
     ],
   },
 
@@ -148,11 +151,17 @@ export const kvarteret = {
     ...coneRow(0.436, { lateral: 1.45, count: 5, gap: 0.8 }),
     // En badboll som studsar fram och tillbaka över gatan
     { kind: 'bigball', at: 0.762, along: 3, lateral: 1.5, color: 0xff5a4a, roll: { period: 7, speed: 3 } },
-    ...canPyramid(0.465, { lateral: -1.2, base: 4 }),
+    // Efter garagegenvägens utfart: mitt i den tvärstannade den som kom därifrån
+    ...canPyramid(0.515, { lateral: -1.2, base: 4 }),
     ...cartonWall(0.757, { lateral: -1.25, across: 4, layers: 2 }),
   ],
 
-  evening: true, // banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet
+  // Banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet.
+  // Gräs och jord sväljer ljus, så skymningen är ljusare än grundvärdena.
+  evening: {
+    look: { ao: 0.5 },
+    lighting: { sun: { color: 0xffa76a, intensity: 2.6, offset: [-30, 8, 12] }, hemi: { sky: 0x8d9fe0, ground: 0x4a4648, intensity: 1.6 }, exposure: 1.2 },
+  },
   environment({ scene, world, RAPIER, track }) {
     return buildHood({ scene, world, RAPIER, track, night: !!this.night });
   },
@@ -553,7 +562,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
     const pz = track.poseAt(i, lat);
     loose.push(addLooseBall(scene, world, RAPIER, { x: pz.x, z: pz.z }));
   }
-  if (!globalThis.process?.env.UTAN) solidMound();
+  solidMound();
   return loose.filter((p) => p && p.body);
 }
 

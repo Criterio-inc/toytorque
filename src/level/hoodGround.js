@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, artCache, canvas, toTex, valueNoise, dataTex, reliefTex } from './artKit.js';
+import { rng, artCache, canvas, valueNoise, dataTex, reliefTex } from './artKit.js';
 import { patchMap, soilMaps, SOIL } from './mudArt.js';
 import { groundMaterial } from './gardenGround.js';
 
@@ -86,7 +86,8 @@ const soil = (key, tile, extra) => groundMaterial(key, soilMaps(), tile, {
     gWet = smoothstep(0.52, 0.78, big.r * 0.6 + mid.g * 0.4);
     c = c * vec3(1.42, 1.3, 1.16) * (0.78 + big.g * 0.5) + 0.012;
     c = mix(c, c * vec3(0.5, 0.47, 0.44), gWet * 0.8);
-    c = mix(c, c * vec3(1.25, 1.1, 0.9), smoothstep(0.5, 0.8, mid.b));${extra}`,
+    c = mix(c, c * vec3(1.25, 1.1, 0.9), smoothstep(0.5, 0.8, mid.b));
+    c = mix(vec3(dot(c, vec3(0.33, 0.5, 0.17))), c, 0.6) * 1.2;${extra}`, // avmättad i slutet: matjord, inte rödlera
 });
 export const dirtMaterial = () => cached('dirt', () => decal(soil('dirt', SOIL, ''), -4));
 export const earthMaterial = () => cached('earth', () => soil('earth', SOIL * 1.15, ''));

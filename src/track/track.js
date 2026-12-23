@@ -382,8 +382,10 @@ function buildShortcut(main, sc, A, B, s) {
     // golvhöjd tar bara bort vallarna (av- och påfarter) och kan ligga i en
     // kurva; där gäller kurvfarten, annars kör datorn rakt ut ur böjen.
     // aiSpeed (valfritt i nivådatan) är högsta fart för datorförarna på genvägen, till
-    // exempel när ett hopp där slår runt de snabbaste bilarna i full fart.
-    lineSpeed[i] = Math.min(sc.aiSpeed ?? 30, isGap[i] && pts[i].y > 0.02 ? 30 : Math.sqrt((MU_REF * GRAVITY * 0.85) / Math.max(k, 1e-4)));
+    // exempel när ett hopp där slår runt de snabbaste bilarna i full fart. aiSlow
+    // ([{ at: [x, z], r, speed }]) gör samma sak bara runt vissa punkter, till exempel krön.
+    const slow = (sc.aiSlow || []).filter((q) => Math.hypot(b.x - q.at[0], b.z - q.at[1]) < q.r).map((q) => q.speed);
+    lineSpeed[i] = Math.min(sc.aiSpeed ?? 30, ...slow, isGap[i] && pts[i].y > 0.02 ? 30 : Math.sqrt((MU_REF * GRAVITY * 0.85) / Math.max(k, 1e-4)));
   }
   // Inbromsning bakåt. I luften går det inte att bromsa: farten efter ett
   // hopp måste redan gälla vid hoppkanten, annars landar datorn för fort

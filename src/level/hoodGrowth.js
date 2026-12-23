@@ -126,7 +126,6 @@ function groundMask(B, half, ground) {
     }
   } };
   fill(EDGE, 2, 0.35); fill(HARD, 1, 0.6); fill(['earth'], 1, 99);
-  if (import.meta.env?.DEV) window.__mask = { B, mask, n, half, ground };
   return (x, z) => mask[Math.floor((z + half) / CELL) * n + Math.floor((x + half) / CELL)];
 }
 
