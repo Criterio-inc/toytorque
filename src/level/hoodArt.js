@@ -5,9 +5,10 @@ import { barrierSegments, barrierCenter, edge3, bankY } from '../track/track.js'
 import { terrainGeometry } from './terrain.js';
 import { turfMaterial, flatLane } from './gardenGround.js';
 import { asphaltMaterial, concreteMaterial, paverMaterial, dirtMaterial, earthMaterial } from './hoodGround.js';
+import { sidingMaterial, roofMaterial, brickMaterial, woodMaterial, plywoodMaterial } from './hoodHouse.js';
 import { growPlanted } from './hoodGrowth.js';
 import { plantTick } from './plants.js';
-import { rng, canvas, toTex, valueNoise, paintNoise, box, cyl, beam, fixedBody as kitFixedBody, boxCollider, artCache } from './artKit.js';
+import { rng, canvas, toTex, paintNoise, box, cyl, beam, fixedBody as kitFixedBody, boxCollider, artCache } from './artKit.js';
 
 const cached = artCache();
 // Fast kropp på den lyfta marken (setHoodGround)
@@ -62,108 +63,6 @@ function cylCollider(world, RAPIER, body, r, h, x, z) {
 // ===========================================================================
 // Texturer
 // ===========================================================================
-
-function plywoodTexture() {
-  return cached('plyTex', () => {
-    const S = 512;
-    const [c, ctx] = canvas(S);
-    const n = valueNoise(S, S, 2, 5, rng(341));
-    const img = ctx.createImageData(S, S);
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = y * S + x;
-      const ring = Math.sin((x * 0.02 + n[i] * 9) * Math.PI) * 0.05;
-      const k = 0.9 + n[i] * 0.15 + ring;
-      img.data[i * 4] = 196 * k; img.data[i * 4 + 1] = 150 * k; img.data[i * 4 + 2] = 98 * k; img.data[i * 4 + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    // Skivskarvar och skruvrader
-    ctx.fillStyle = 'rgba(70,45,25,0.7)';
-    ctx.fillRect(0, 0, S, 3); ctx.fillRect(0, S / 2, S, 3); ctx.fillRect(0, 0, 3, S);
-    ctx.fillStyle = 'rgba(60,55,50,0.8)';
-    for (let x = 16; x < S; x += 40) for (const y of [10, S / 2 - 8, S / 2 + 12, S - 8]) { ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill(); }
-    // Skosulor
-    const r = rng(342);
-    for (let i = 0; i < 25; i++) {
-      ctx.strokeStyle = `rgba(40,30,25,${0.05 + r() * 0.12})`;
-      ctx.lineWidth = 2 + r() * 6;
-      const x = r() * S, y = r() * S;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 40, y + 30 + r() * 80); ctx.stroke();
-    }
-    return toTex(c);
-  });
-}
-
-// Liggande panel (lockpanel): ljus bas som tonas med vertexfärg
-function sidingTexture() {
-  return cached('sidingTex', () => {
-    const S = 256;
-    const [c, ctx] = canvas(S);
-    paintNoise(ctx, S, S, [238, 236, 230], { cells: 2, oct: 4, amt: 0.06, grain: 6, seed: 351 });
-    const boards = 10, bh = S / boards;
-    for (let b = 0; b < boards; b++) {
-      const y = b * bh;
-      const g = ctx.createLinearGradient(0, y, 0, y + bh);
-      g.addColorStop(0, 'rgba(255,255,255,0.18)');
-      g.addColorStop(0.75, 'rgba(0,0,0,0)');
-      g.addColorStop(0.92, 'rgba(40,40,40,0.18)');
-      g.addColorStop(1, 'rgba(30,30,30,0.45)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, y, S, bh);
-    }
-    return toTex(c);
-  });
-}
-
-function shingleTexture() {
-  return cached('shingleTex', () => {
-    const S = 256;
-    const [c, ctx] = canvas(S);
-    ctx.fillStyle = '#6a6a6a';
-    ctx.fillRect(0, 0, S, S);
-    const r = rng(361);
-    const rows = 12, rh = S / rows, tw = S / 8;
-    for (let row = 0; row < rows; row++) {
-      const off = (row % 2) * tw / 2;
-      for (let k = -1; k < 9; k++) {
-        const t = 0.75 + r() * 0.4;
-        const v = Math.round(200 * t);
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(k * tw + off + 1, row * rh, tw - 2, rh - 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.fillRect(k * tw + off + 1, row * rh + rh - 4, tw - 2, 2);
-      }
-    }
-    for (let i = 0; i < 3000; i++) {
-      ctx.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.18)';
-      ctx.fillRect(r() * S, r() * S, 1.2, 1.2);
-    }
-    return toTex(c);
-  });
-}
-
-function brickTexture() {
-  return cached('brickTex', () => {
-    const S = 256;
-    const [c, ctx] = canvas(S);
-    ctx.fillStyle = '#cfc6b8';
-    ctx.fillRect(0, 0, S, S);
-    const r = rng(371);
-    const bw = 64, bh = 20;
-    for (let row = 0; row < Math.ceil(S / bh); row++) {
-      const off = (row % 2) * bw / 2;
-      for (let k = -1; k < 5; k++) {
-        const t = 0.8 + r() * 0.35;
-        ctx.fillStyle = `rgb(${172 * t},${78 * t},${58 * t})`;
-        ctx.fillRect(k * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
-      }
-    }
-    for (let i = 0; i < 2500; i++) {
-      ctx.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,230,200,0.15)';
-      ctx.fillRect(r() * S, r() * S, 1.5, 1.5);
-    }
-    return toTex(c);
-  });
-}
 
 // Fönsteratlas 2×2: vit karm, spröjs, himmelsreflex och gardiner
 function windowTexture() {
@@ -243,20 +142,6 @@ function doorTexture() {
 }
 const DOOR_CELL = [0, 0, 0.5, 1], GARAGE_CELL = [0.5, 0, 1, 1];
 
-function woodTexture() {
-  return cached('woodTex', () => {
-    const S = 256;
-    const [c, ctx] = canvas(S);
-    paintNoise(ctx, S, S, [205, 190, 168], { cells: 2, oct: 5, amt: 0.2, grain: 8, seed: 391 });
-    const boards = 8, bw = S / boards;
-    for (let b = 0; b < boards; b++) {
-      ctx.fillStyle = 'rgba(50,35,20,0.45)'; ctx.fillRect(b * bw, 0, 2, S);
-      ctx.fillStyle = `rgba(0,0,0,${(b * 37 % 7) * 0.012})`; ctx.fillRect(b * bw, 0, bw, S);
-    }
-    return toTex(c);
-  });
-}
-
 function poolTexture() {
   return cached('poolTex', () => {
     const [c, ctx] = canvas(128);
@@ -295,15 +180,15 @@ const MATERIALS = {
   asphalt: asphaltMaterial,
   concrete: concreteMaterial,
   pavers: paverMaterial,
-  plywood: () => cached('m.plywood', () => new THREE.MeshStandardMaterial({ map: plywoodTexture(), roughness: 0.75, ...decal(-5) })),
+  plywood: plywoodMaterial,
   paint: () => cached('m.paint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, ...decal(-8) })),
-  siding: () => cached('m.siding', () => new THREE.MeshStandardMaterial({ map: sidingTexture(), vertexColors: true, roughness: 0.75 })),
-  roof: () => cached('m.roof', () => new THREE.MeshStandardMaterial({ map: shingleTexture(), vertexColors: true, roughness: 0.92 })),
+  siding: sidingMaterial,
+  roof: roofMaterial,
   trim: () => cached('m.trim', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })),
   window: () => cached('m.window', () => new THREE.MeshStandardMaterial({ map: windowTexture(), roughness: 0.15, metalness: 0.15, envMapIntensity: 1.4 })),
   door: () => cached('m.door', () => new THREE.MeshStandardMaterial({ map: doorTexture(), vertexColors: true, roughness: 0.5 })),
-  brick: () => cached('m.brick', () => new THREE.MeshStandardMaterial({ map: brickTexture(), vertexColors: true, roughness: 0.9 })),
-  wood: () => cached('m.wood', () => new THREE.MeshStandardMaterial({ map: woodTexture(), vertexColors: true, roughness: 0.8 })),
+  brick: brickMaterial,
+  wood: woodMaterial,
   metal: () => cached('m.metal', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.65 })),
   plastic: () => cached('m.plastic', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })),
   carPaint: () => cached('m.carPaint', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 })),
@@ -365,9 +250,6 @@ export class HoodBatch {
 // ===========================================================================
 // Geometrihjälp
 // ===========================================================================
-
-// Balk mellan två punkter
-const _bm = new THREE.Matrix4(), _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _bu = new THREE.Vector3();
 
 // Plan som vetter mot +z med UV ur en atlasruta
 function cellPlane(w, h, cell) {
@@ -533,14 +415,26 @@ export function addTrackPaint(B, track, { centre, crosswalks = [], manholes = []
 // Trottoarer längs banan: gräsremsa vid kantstenen, sedan betongplattor.
 // ok(i, side) avgör var de får ligga.
 export const VERGE = 1.0, WALK = 1.5;
+// Bara sträckor på minst min bitar: en ensam platta mitt i gräset är det ingen som har lagt dit
+function longRuns(N, ok, min = 6) {
+  const a = Array.from({ length: N }, (_, i) => !!ok(i)), first = a.indexOf(false);
+  if (first < 0) return a;
+  for (let k = 0, run = 0; k <= N; k++) {
+    const i = (first + k) % N;
+    if (k < N && a[i]) { run++; continue; }
+    if (run < min) for (let q = 1; q <= run; q++) a[(i - q + N) % N] = false;
+    run = 0;
+  }
+  return a;
+}
 export function addTrackSidewalks(B, track, ok) {
   const { pts, normals, N, roadHalf, barrier, dist } = track;
   const a0 = roadHalf + barrier.thick + VERGE, a1 = a0 + WALK;
-  const list = [];
+  const list = [], open = { 1: longRuns(N, (i) => ok(i, 1)), '-1': longRuns(N, (i) => ok(i, -1)) };
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
     for (const s of [1, -1]) {
-      if (!ok(i, s) || !ok(j, s)) continue;
+      if (!open[s][i] || !open[s][j]) continue;
       const p = pts[i], q = pts[j], n = normals[i], m = normals[j];
       const va = dist[i] / 1.5, vb = (dist[j] || track.length) / 1.5;
       const P = (pt, nn, off) => [pt.x + nn.x * off * s, pt.z + nn.z * off * s];
@@ -1422,55 +1316,7 @@ export function addTunnel(B, world, RAPIER, { track, i0, i1, height = 2.5, wallO
       }
     }
   }
-  if (!B) return;
-  const plank = [0.24, 0.18, 0.13], earthC = [0.5, 0.4, 0.3], timber = [0.36, 0.27, 0.19];
-  // Brädfodrade väggar (även stödmurarna utanför) och jordtak
-  for (let k = 0; k < wall.length - 1; k += 2) {
-    const a = pts[wall[k]], b = pts[wall[Math.min(wall.length - 1, k + 2)]], n = normals[wall[k]];
-    for (const s of [-1, 1]) {
-      const o = s * (wallOff + 0.1);
-      B.add('wood', beam(a.x + n.x * o, height / 2, a.z + n.z * o, b.x + n.x * o, height / 2, b.z + n.z * o, 0.2, height), plank);
-    }
-  }
-  for (let k = 0; k < idx.length - 1; k += 2) {
-    const a = pts[idx[k]], b = pts[idx[Math.min(idx.length - 1, k + 2)]];
-    B.add('earth', beam(a.x, height + 0.12, a.z, b.x, height + 0.12, b.z, wallOff * 2 + 0.6, 0.24), [0.32, 0.26, 0.2]);
-  }
-  // Timmerramar och lampor
   const L = track.dist[idx[idx.length - 1]] - track.dist[idx[0]] || 1;
-  let lastFrame = -9, lastLamp = -9;
-  for (const i of idx) {
-    const s = track.dist[i] - track.dist[idx[0]];
-    if (s - lastFrame < 2.2 && s < L - 0.3) continue;
-    lastFrame = s;
-    const p = pts[i], n = normals[i];
-    for (const sd of [-1, 1]) {
-      const o = sd * (wallOff - 0.1);
-      B.add('wood', box(0.24, height, 0.24, p.x + n.x * o, height / 2, p.z + n.z * o), timber);
-    }
-    B.add('wood', beam(p.x + n.x * (wallOff + 0.1), height - 0.14, p.z + n.z * (wallOff + 0.1), p.x - n.x * (wallOff + 0.1), height - 0.14, p.z - n.z * (wallOff + 0.1), 0.26, 0.26), timber);
-    if (s - lastLamp > 4.5 && s > 1 && s < L - 1) {
-      lastLamp = s;
-      B.add('metal', box(0.03, 0.25, 0.03, p.x, height - 0.38, p.z), [0.15, 0.15, 0.15]);
-      B.add('glow', box(0.2, 0.14, 0.2, p.x, height - 0.56, p.z), [1.0, 0.72, 0.38]);
-      B.add('metal', box(0.26, 0.04, 0.26, p.x, height - 0.48, p.z), [0.2, 0.2, 0.2]);
-    }
-  }
-  // Portaler: timmerram och jordvägg ovanför öppningen
-  for (const [i, dir] of [[idx[0], -1], [idx[idx.length - 1], 1]]) {
-    const p = pts[i], n = normals[i], t = tangents[i];
-    const ox = p.x + t.x * dir * 0.15, oz = p.z + t.z * dir * 0.15;
-    const rot = Math.atan2(n.x, n.z);
-    const wide = wallOff * 2 + 3;
-    // box(w, h, d): lokal z längs normalen (tvärs vägen)
-    B.add('earth', box(0.5, mound - height + 0.4, wide, 0, height + (mound - height + 0.4) / 2, 0, { m: 2 }).rotateY(rot).translate(ox, 0, oz), earthC);
-    for (const s of [-1, 1]) {
-      const o = s * (wallOff + 0.9);
-      B.add('earth', box(0.5, height, 1.6, 0, height / 2, 0, { m: 2 }).rotateY(rot).translate(ox + n.x * o, 0, oz + n.z * o), earthC);
-      B.add('wood', box(0.34, height + 0.25, 0.34, ox + n.x * s * (wallOff + 0.05), (height + 0.25) / 2, oz + n.z * s * (wallOff + 0.05)), timber);
-    }
-    B.add('wood', beam(ox + n.x * (wallOff + 0.4), height + 0.12, oz + n.z * (wallOff + 0.4), ox - n.x * (wallOff + 0.4), height + 0.12, oz - n.z * (wallOff + 0.4), 0.38, 0.38), timber);
-  }
   // Kullen: höjdfält kring tunneln
   const cl = idx.map((i) => pts[i]);
   const ref = (x, z) => {
@@ -1515,12 +1361,8 @@ export function addTunnel(B, world, RAPIER, { track, i0, i1, height = 2.5, wallO
       for (const v of tri) vtx(v);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
   // Alla trianglar med normalen uppåt
-  const P = g.attributes.position.array, U = g.attributes.uv.array;
+  const P = pos, U = uvs;
   for (let t = 0; t < P.length / 9; t++) {
     const o = t * 9;
     const ux = P[o + 3] - P[o], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vz = P[o + 8] - P[o + 2];
@@ -1528,6 +1370,65 @@ export function addTunnel(B, world, RAPIER, { track, i0, i1, height = 2.5, wallO
     for (let k = 0; k < 3; k++) { const tmp = P[o + 3 + k]; P[o + 3 + k] = P[o + 6 + k]; P[o + 6 + k] = tmp; }
     for (let k = 0; k < 2; k++) { const tmp = U[t * 6 + 2 + k]; U[t * 6 + 2 + k] = U[t * 6 + 4 + k]; U[t * 6 + 4 + k] = tmp; }
   }
+  // Kullen är fast: annars körde den som kom snett rakt in i den ihåliga jordhögen och fastnade där.
+  // Den läggs till sist på banan (anroparen kör funktionen), så att allt annat ligger i samma ordning som förut.
+  const solid = () => {
+    if (!world) return;
+    const hill = world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(pos), Uint32Array.from({ length: pos.length / 3 }, (_, k) => k)).setFriction(0.8).setCollisionGroups(groups(G.WORLD)), liftedBody(world, RAPIER));
+    (world.__surfaces ||= new Map()).set(hill.handle, { grip: 0.75 });
+  };
+  if (!B) return solid;
+  const plank = [0.24, 0.18, 0.13], earthC = [0.5, 0.4, 0.3], timber = [0.36, 0.27, 0.19];
+  // Brädfodrade väggar (även stödmurarna utanför) och jordtak
+  for (let k = 0; k < wall.length - 1; k += 2) {
+    const a = pts[wall[k]], b = pts[wall[Math.min(wall.length - 1, k + 2)]], n = normals[wall[k]];
+    for (const s of [-1, 1]) {
+      const o = s * (wallOff + 0.1);
+      B.add('wood', beam(a.x + n.x * o, height / 2, a.z + n.z * o, b.x + n.x * o, height / 2, b.z + n.z * o, 0.2, height), plank);
+    }
+  }
+  for (let k = 0; k < idx.length - 1; k += 2) {
+    const a = pts[idx[k]], b = pts[idx[Math.min(idx.length - 1, k + 2)]];
+    B.add('earth', beam(a.x, height + 0.12, a.z, b.x, height + 0.12, b.z, wallOff * 2 + 0.6, 0.24), [0.32, 0.26, 0.2]);
+  }
+  // Timmerramar och lampor
+  let lastFrame = -9, lastLamp = -9;
+  for (const i of idx) {
+    const s = track.dist[i] - track.dist[idx[0]];
+    if (s - lastFrame < 2.2 && s < L - 0.3) continue;
+    lastFrame = s;
+    const p = pts[i], n = normals[i];
+    for (const sd of [-1, 1]) {
+      const o = sd * (wallOff - 0.1);
+      B.add('wood', box(0.24, height, 0.24, p.x + n.x * o, height / 2, p.z + n.z * o), timber);
+    }
+    B.add('wood', beam(p.x + n.x * (wallOff + 0.1), height - 0.14, p.z + n.z * (wallOff + 0.1), p.x - n.x * (wallOff + 0.1), height - 0.14, p.z - n.z * (wallOff + 0.1), 0.26, 0.26), timber);
+    if (s - lastLamp > 4.5 && s > 1 && s < L - 1) {
+      lastLamp = s;
+      B.add('metal', box(0.03, 0.25, 0.03, p.x, height - 0.38, p.z), [0.15, 0.15, 0.15]);
+      B.add('glow', box(0.2, 0.14, 0.2, p.x, height - 0.56, p.z), [1.0, 0.72, 0.38]);
+      B.add('metal', box(0.26, 0.04, 0.26, p.x, height - 0.48, p.z), [0.2, 0.2, 0.2]);
+    }
+  }
+  // Portaler: timmerram och jordvägg ovanför öppningen
+  for (const [i, dir] of [[idx[0], -1], [idx[idx.length - 1], 1]]) {
+    const p = pts[i], n = normals[i], t = tangents[i];
+    const ox = p.x + t.x * dir * 0.15, oz = p.z + t.z * dir * 0.15;
+    const rot = Math.atan2(n.x, n.z);
+    const wide = wallOff * 2 + 3;
+    // box(w, h, d): lokal z längs normalen (tvärs vägen)
+    B.add('earth', box(0.5, mound - height - 0.15, wide, 0, height + (mound - height - 0.15) / 2, 0, { m: 2 }).rotateY(rot).translate(ox, 0, oz), earthC);
+    for (const s of [-1, 1]) {
+      const o = s * (wallOff + 0.9);
+      B.add('earth', box(0.5, height, 1.6, 0, height / 2, 0, { m: 2 }).rotateY(rot).translate(ox + n.x * o, 0, oz + n.z * o), earthC);
+      B.add('wood', box(0.34, height + 0.25, 0.34, ox + n.x * s * (wallOff + 0.05), (height + 0.25) / 2, oz + n.z * s * (wallOff + 0.05)), timber);
+    }
+    B.add('wood', beam(ox + n.x * (wallOff + 0.4), height + 0.12, oz + n.z * (wallOff + 0.4), ox - n.x * (wallOff + 0.4), height + 0.12, oz - n.z * (wallOff + 0.4), 0.38, 0.38), timber);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
   g.computeVertexNormals();
   B.add('earth', g, null);
   // Buskar på krönet
@@ -1537,6 +1438,7 @@ export function addTunnel(B, world, RAPIER, { track, i0, i1, height = 2.5, wallO
     const x = c0.x + t0.x * ss + n0.x * dd, z = c0.z + t0.z * ss + n0.z * dd;
     plant(B, 'bushes', null, x, mound * 0.86, z, 1 + rr() * 0.8);
   }
+  return solid;
 }
 
 
@@ -1555,16 +1457,19 @@ export function addTrackCurb(B, world, RAPIER, { track, i0, i1, side, h = track.
   const body = world ? liftedBody(world, RAPIER) : null;
   const off = track.roadHalf + t / 2;
   const count = (i1 - i0 + N) % N;
+  const bits = [];
   for (let k = 0; k < count; k += 3) {
     const i = (i0 + k) % N, j = (i0 + Math.min(k + 3, count)) % N;
     const ea = edge3(track, i, off * side), eb = edge3(track, j, off * side);
-    const ax = ea.x, az = ea.z, bx = eb.x, bz = eb.z;
-    const len = Math.hypot(bx - ax, bz - az) + 0.05, rot = Math.atan2(bx - ax, bz - az);
-    const cx = (ax + bx) / 2, cz = (az + bz) / 2, y = (ea.y + eb.y) / 2;
-    if (!ok(cx, cz)) continue;
-    if (world) boxCollider(world, RAPIER, body, t / 2, h / 2, len / 2, cx, y + h / 2, cz, rot, 0.3);
-    if (B) B.add(key, box(t, h, len, 0, h / 2, 0, { m: 1.5 }).rotateY(rot).translate(cx, y, cz), colors[stripe++ % colors.length]);
+    bits.push({ x: (ea.x + eb.x) / 2, z: (ea.z + eb.z) / 2, y: (ea.y + eb.y) / 2, len: Math.hypot(eb.x - ea.x, eb.z - ea.z) + 0.05, rot: Math.atan2(eb.x - ea.x, eb.z - ea.z) });
   }
+  // En ritad kantsten får inte bli en ensam bit i gräset. Med kollision står varje bit kvar.
+  const open = world ? bits.map((p) => ok(p.x, p.z)) : longRuns(bits.length, (k) => ok(bits[k].x, bits[k].z), 4);
+  bits.forEach(({ x, y, z, len, rot }, k) => {
+    if (!open[k]) return;
+    if (world) boxCollider(world, RAPIER, body, t / 2, h / 2, len / 2, x, y + h / 2, z, rot, 0.3);
+    if (B) B.add(key, box(t, h, len, 0, h / 2, 0, { m: 1.5 }).rotateY(rot).translate(x, y, z), colors[stripe++ % colors.length]);
+  });
 }
 
 // Vallbitarnas mittpunkter, exakt som banmotorn lägger ut kolliderarna

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, artCache, canvas, toTex, valueNoise, dataTex, reliefTex } from './artKit.js';
+import { rng, artCache, canvas, valueNoise, dataTex, reliefTex } from './artKit.js';
 import { patchMap, soilMaps, SOIL } from './mudArt.js';
 import { groundMaterial } from './gardenGround.js';
 
@@ -81,12 +81,13 @@ export const asphaltMaterial = () => cached('asphalt', () => decal(groundMateria
 
 // Uppgrävd jord: lera, småsten och torra kokor. Branta sidor får texturen från sidan, annars dras den ut.
 const soil = (key, tile, extra) => groundMaterial(key, soilMaps(), tile, {
-  steep: true, vertexColors: true, relief: 1.1, rough: 'mix(gN.a, 0.6, gWet)',
+  steep: true, vertexColors: true, relief: 1.1, rough: 'mix(gN.a, 0.6, gWet)', tint: 0.3,
   color: `
     gWet = smoothstep(0.52, 0.78, big.r * 0.6 + mid.g * 0.4);
     c = c * vec3(1.42, 1.3, 1.16) * (0.78 + big.g * 0.5) + 0.012;
     c = mix(c, c * vec3(0.5, 0.47, 0.44), gWet * 0.8);
-    c = mix(c, c * vec3(1.25, 1.1, 0.9), smoothstep(0.5, 0.8, mid.b));${extra}`,
+    c = mix(c, c * vec3(1.25, 1.1, 0.9), smoothstep(0.5, 0.8, mid.b));
+    c = mix(vec3(dot(c, vec3(0.33, 0.5, 0.17))), c, 0.6) * 1.2;${extra}`, // avmättad i slutet: matjord, inte rödlera
 });
 export const dirtMaterial = () => cached('dirt', () => decal(soil('dirt', SOIL, ''), -4));
 export const earthMaterial = () => cached('earth', () => soil('earth', SOIL * 1.15, ''));
@@ -94,8 +95,8 @@ export const earthMaterial = () => cached('earth', () => soil('earth', SOIL * 1.
 // --- Betong och marksten ------------------------------------------------------------------
 // Dessa följer sina egna UV (plattorna ligger längs gatan). Smuts, fukt och fläckar
 // läggs på i världens koordinater, så att två plattor intill varandra aldrig är lika.
-function weathered(key, map, normalMap, { color, rough = 0.88, f, vertexColors = true, tone = 0.16 }) {
-  const m = decal(new THREE.MeshStandardMaterial({ map, normalMap, vertexColors, roughness: rough, envMapIntensity: 0.8 }), f);
+export function weathered(key, map, normalMap, { color, rough = 0.88, f, vertexColors = true, tone = 0.16 }) {
+  const m = decal(new THREE.MeshStandardMaterial({ map, normalMap, vertexColors, roughness: rough, envMapIntensity: 0.8 }), f); if (!f) m.polygonOffset = false;
   m.onBeforeCompile = (s) => {
     s.uniforms.tPatch = { value: patchMap() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');

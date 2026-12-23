@@ -32,7 +32,7 @@ const twigMaterial = () => cached('twig', () => {
     const t = 0.25 + (q / 6) * 0.8, X = S / 2 + Math.sin(a) * L * t * t + (r() - 0.5) * 44, Y = S * 0.86 - Math.cos(a) * L * 1.5 * t + (r() - 0.5) * 44;
     leaf(Math.max(30, Math.min(S - 30, X)), Math.max(34, Math.min(S - 30, Y)), 34 + r() * 24, a + (r() - 0.5) * 2.6, 128 + p * 38 + r() * 50);
   }
-  return leafCardMaterial(toTex(c, { repeat: false }), { through: 0.3 });
+  return leafCardMaterial(toTex(c, { repeat: false }), { through: 0.2 });
 });
 
 const barkMaterial = () => cached('bark', () => {
@@ -68,7 +68,7 @@ function treeGeo(v, lumps, perLump, size) {
       // Kvistens plan: ungefär vänd utåt, men med slumpad lutning och riktning
       a.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5).add(d).normalize(); b.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(a).normalize(); a.cross(b);
       const s = size * (0.75 + r() * 0.5), out = Math.min(1, Math.hypot(p.x / TREE.r, (p.y - cy) / 3.4, p.z / TREE.r)), lit = 1.45 * (0.5 + 0.45 * out * out + 0.2 * Math.max(0, (p.y - cy) / 3)) * (0.82 + r() * 0.36), warm = r(), base = pos.length / 3;
-      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(p.x + (b.x * i + a.x * j) * s, p.y + (b.y * i + a.y * j) * s, p.z + (b.z * i + a.z * j) * s); nor.push(n.x, n.y, n.z); uv.push(i * 0.5 + 0.5, j * 0.5 + 0.5); col.push((0.2 + warm * 0.09) * lit, (0.31 + warm * 0.05) * lit, 0.055 * lit); }
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(p.x + (b.x * i + a.x * j) * s, p.y + (b.y * i + a.y * j) * s, p.z + (b.z * i + a.z * j) * s); nor.push(n.x, n.y, n.z); uv.push(i * 0.5 + 0.5, j * 0.5 + 0.5); col.push((0.135 + warm * 0.07) * lit, (0.27 + warm * 0.05) * lit, 0.05 * lit); }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
     const g = new THREE.BufferGeometry(); g.setIndex(idx);
@@ -82,7 +82,7 @@ export function growTrees(scene, trees) {
   const live = [], depth = cached('twigDepth', () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: twigMaterial().map, alphaTest: 0.4, side: THREE.DoubleSide }));
   for (const far of [false, true]) for (let v = 0; v < 3; v++) {
     const list = trees.filter((t) => !!t.far === far && t.seed % 3 === v).map((t) => {
-      const r = rng(t.seed + 9000), k = 0.86 + r() * 0.3, gold = (t.tint ?? 0) * 0.35;
+      const r = rng(t.seed + 9000), k = 0.86 + r() * 0.3, gold = (t.tint ?? 0) * 0.3;
       return { x: t.x, y: t.y ?? 0, z: t.z, ry: r() * 6.283, s: t.s / TREE.r, h: t.h / TREE.h, c: [k * (0.92 + gold), k, k * 0.95] };
     });
     if (!list.length) continue;

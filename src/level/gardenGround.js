@@ -66,8 +66,9 @@ function turfMaps() {
 }
 
 // Gemensam uppbyggnad: två vridna lager av samma karta blandas så att upprepningen inte syns.
+// tint: hur mycket av vertexfärgens kulör som slår igenom (ljusheten gör det alltid).
 // steep: branta sidor får texturen från sidan. uniforms: egna kartor, { namn: () => textur }.
-export function groundMaterial(key, [map, nor], tile, { color, rough, relief = 0.9, steep = false, vertexColors = false, uniforms = {} }) {
+export function groundMaterial(key, [map, nor], tile, { color, rough, relief = 0.9, steep = false, vertexColors = false, tint = 1, uniforms = {} }) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, envMapIntensity: 0.9, vertexColors });
   const names = Object.keys(uniforms);
   m.onBeforeCompile = (s) => {
@@ -88,6 +89,7 @@ export function groundMaterial(key, [map, nor], tile, { color, rough, relief = 0
         vec3 c = t.rgb;
         ${color}
         diffuseColor.rgb *= c;`)
+      .replace('#include <color_fragment>', vertexColors ? `diffuseColor.rgb *= mix(vec3(dot(vColor, vec3(0.3333))), vColor, ${tint.toFixed(2)});` : '')
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${rough};`)
       .replace('#include <normal_fragment_maps>', `
         { vec3 wn = inverseTransformDirection(normal, viewMatrix);

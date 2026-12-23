@@ -63,9 +63,10 @@ export const kvarteret = {
   lighting: {
     // Låg eftermiddagssol: långa skuggor från träd och hus över vägen
     sun: { color: 0xffdcaa, intensity: 5,  offset: [-24, 15, 13] },
-    hemi: { sky: 0xc4d4e8, ground: 0x6a6242, intensity: 0.8 },
+    hemi: { sky: 0xd6d8d8, ground: 0x7a7058, intensity: 1.15 },
     exposure: 0.94,
-    envIntensity: 0.45,
+    envIntensity: 0.6,
+    envFromSky: true,
     shadow: { range: 24, size: 3072 },
   },
   skyDome: { top: 0x3a78c0, horizon: 0xc9dbe6, cloud: 0xfffaf0, cloudShade: 0x8fa6c6, coverage: 0.46 },
@@ -136,7 +137,9 @@ export const kvarteret = {
       // Den följer marken uppe på kullen, så att garaget står på vägen. Inga
       // kantstenar: i slänten svävade de över marken och bilar kilade in sig
       // under dem. Plankstaketen avgränsar genvägen.
-      { ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, followGround: true, freeRoam: true },
+      // Datorförarna tar det lugnt här: i full fart lättade de snabbaste bilarna i
+      // bakgårdens backe, flög över svängen och fastnade bakom häcken vid Elm Street.
+      { ...DRIVE, r: 7, roadHalf: 1.8, ai: 0.4, aiSpeed: 8.5, followGround: true, freeRoam: true },
     ],
   },
 
@@ -151,7 +154,12 @@ export const kvarteret = {
     ...cartonWall(0.757, { lateral: -1.25, across: 4, layers: 2 }),
   ],
 
-  evening: true, // banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet
+  // Banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet.
+  // Gräs och jord sväljer ljus, så skymningen är ljusare än grundvärdena.
+  evening: {
+    look: { ao: 0.5 },
+    lighting: { sun: { color: 0xffa76a, intensity: 2.6, offset: [-30, 8, 12] }, hemi: { sky: 0x8d9fe0, ground: 0x4a4648, intensity: 1.6 }, exposure: 1.2 },
+  },
   environment({ scene, world, RAPIER, track }) {
     return buildHood({ scene, world, RAPIER, track, night: !!this.night });
   },
@@ -515,7 +523,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
   // Soptunnor längs bakgatan
   for (const x of [-34, -32.9, -27, -25.9, -19.5, -18.4]) addBin(B, world, RAPIER, { x, z: ALLEY + 3.0, rot: Math.PI, color: [0x2d6a3e, 0x2a5d9a, 0x3a3a3a][Math.abs(Math.round(x)) % 3] });
 
-  buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, curbOut });
+  const solidMound = buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, curbOut });
 
   // --- träd, horisont och moln ----------------------------------------------
   for (const t of trees) addTree(B, world, RAPIER, t);
@@ -552,6 +560,7 @@ function buildStreets({ scene, world, RAPIER, track, night = false }) {
     const pz = track.poseAt(i, lat);
     loose.push(addLooseBall(scene, world, RAPIER, { x: pz.x, z: pz.z }));
   }
+  solidMound();
   return loose.filter((p) => p && p.body);
 }
 
@@ -590,7 +599,7 @@ function buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, 
   // Väggarna står en bit utanför vägkanten: ideallinjen går 0,45 m från
   // kanten, och med väggen precis i kanten skrapade bilarna i den och
   // snurrade in med nosen i tunnelmynningen.
-  addTunnel(B, world, RAPIER, {
+  const solid = addTunnel(B, world, RAPIER, {
     track, i0: idx(TUNNEL.x0, MAPLE), i1: idx(TUNNEL.x1, MAPLE), height: 2.5, wallOff: 2.35, mound: 3.9, fall: [4.5, 3], side: 10.5,
     roadNear: (x, z) => Math.min(near(x, z), scDist(x, z)),
   });
@@ -631,4 +640,5 @@ function buildSite({ B, scene, world, RAPIER, track, near, scDist, nearSc, idx, 
   for (const [x, z, c] of [[-37.4, -20.6, 0x2d6a3e], [-37.4, -21.4, 0x2a5d9a], [-27.4, -30.2, 0x3a3a3a], [-26.6, -30.2, 0x2d6a3e]]) {
     if (nearSc(x, z) > 0.9) addBin(B, world, RAPIER, { x, z, rot: Math.PI / 2, color: c });
   }
+  return solid;
 }
