@@ -19,6 +19,7 @@ import { kvarteret } from '../src/level/kvarteret.js';
 import { skejtparken } from '../src/level/skejtparken.js';
 import { supermarket } from '../src/level/supermarket.js';
 import { provbana } from '../src/level/provbana.js';
+import { angen } from '../src/level/angen.js';
 import { Race } from '../src/race/race.js';
 import { PathFollower, AiDriver } from '../src/ai/pathFollower.js';
 import { buildField } from '../src/race/field.js';
@@ -138,7 +139,7 @@ function handlingRun(def, kind, helper = 0, angle = 30) {
 }
 
 // En enda bana (npm test tradgarden): alla bilar tre varv på den
-const onlyLevel = [...ALL_LEVELS, provbana].find((l) => l.id === only);
+const onlyLevel = [...ALL_LEVELS, provbana, angen].find((l) => l.id === only);
 if (onlyLevel) for (const id of CAR_ORDER) {
   const r = lapRun(CARS[id], id, onlyLevel);
   check(`${CARS[id].name.padEnd(11)} ${onlyLevel.name.padEnd(6)} 3 varv`, r.ok, r.info);

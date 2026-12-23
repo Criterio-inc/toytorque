@@ -100,7 +100,8 @@ class Billboards {
           vC = iCol; vUv = position.xy + 0.5;
           vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0);
           float c = cos(iSR.y), s = sin(iSR.y);
-          mvPosition.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iSR.x;
+          mvPosition.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y)
+            * min(iSR.x, -mvPosition.z * ${additive ? '0.34' : '0.7'}); // tak i bild: kameran går tätt bakom bilen, och en blixt ska inte blända hela skärmen
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,

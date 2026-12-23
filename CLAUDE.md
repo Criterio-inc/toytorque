@@ -33,7 +33,7 @@ Kör `npm test` och `npm run build` innan du säger att något är klart. Ändri
 ## Arkitektur
 
 - `src/main.js` laddar Rapier, skapar `Game`, menyn och ljudet. Listan `LEVELS` styr banvalet.
-- `src/core/`: `game.js` äger renderare, fysikvärld, nivå, bilar, lopp, kamera och HUD. `physics.js` har fast steg på 120 Hz och kollisionsgrupper. `events.js` är händelsekanalen (`game.events`).
+- `src/core/`: `game.js` äger renderare, fysikvärld, nivå, bilar, lopp, kamera och HUD. `physics.js` har fast steg på 120 Hz och kollisionsgrupper. `events.js` är händelsekanalen (`game.events`). `lens.js` är kameralinsen (skärpedjup och rörelseoskärpa), på som standard och styrd per bana med `look.lens`.
 - `src/vehicle/`: `vehicle.js` är ett raycast-fordon med däckmodell, `carDefs.js` innehåller alla 21 bilar i fem klasser, och `carModel.js`, `carShell.js` och `carParts.js` ritar karosserna i kod.
 - `src/level/`: varje bana är data (`<bana>.js`: rutt, höjder, hopp, genvägar) plus en art-fil (`<tema>Art.js`) som bygger miljön. `levelBuilder.js` bygger fysiken utan scen, så att testerna kan köra banorna i Node. Gemensamma ritverktyg (texturer, lådor, brus, cache) ligger i `artKit.js`; lägg nya hjälpare där, inte i en art-fil.
 - `src/track/track.js`: `buildTrackData` är ren data med `nearest`, `poseAt` och ideallinje. Vägen är en trimesh-collider.
@@ -44,7 +44,7 @@ Kör `npm test` och `npm run build` innan du säger att något är klart. Ändri
 - `src/editor/`: banbyggaren. `src/stunt/`: stuntarenan.
 - `src/ui/`: meny, HUD och starteffekter. Menyn är delad: `menu.js` (navigering och start), `menuPick.js` (bil- och banval), `menuRows.js` (rader och musklick: raderna uppdateras på plats, byt aldrig ut dem), `menuSoon.js` (fördröjd förhandsvisning), `menuResults.js`, `menuOptions.js` och `menuParts.js` (texter, kort, sparade inställningar). Utseendet är tryckt kartong: brun wellpapp med färgade etiketter. All CSS för HUD och meny ligger i `index.html` och räknar i enheten `--u`, som krymps i delad skärm. Typsnitten Lilita One och Fredoka (SIL OFL) ligger i `public/fonts/`. Ikonerna är egna SVG-former i `icons.js`; använd inte emoji. Tider skrivs med `formatTime` (0:21,43) och tickande klockor med `formatClock` (0:21,4) ur `hud.js`.
 
-Enheterna är SI och skalan är riktig RC-skala: bilen är ungefär 0,5 m lång och gravitationen är 11 m/s².
+Enheterna är SI och skalan är riktig RC-skala: bilen är ungefär 0,5 m lång och gravitationen är 11 m/s². Omgivningen ska ha verkliga mått: ängsgräs är 40 till 90 cm, en björk 16 till 24 m och grus under 2 cm. Krympta träd och grova stenar får bilen att se ut som en riktig bil i ett dockskåp.
 
 ## Lägga till en bana
 

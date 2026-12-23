@@ -12,6 +12,7 @@ import { skejtparken } from './level/skejtparken.js';
 import { supermarket } from './level/supermarket.js';
 import { stuntarena } from './level/stuntarena.js';
 import { provbana } from './level/provbana.js';
+import { angen } from './level/angen.js';
 import { CARS } from './vehicle/carDefs.js';
 import { Menu } from './ui/menu.js';
 import { attachAudio } from './audio/audio.js';
@@ -44,7 +45,7 @@ const LEVELS = [lagret, kitchen, spokstaden, kryssaren, tradgarden, leksaksaffar
 const params = new URLSearchParams(location.search);
 const carId = CARS[params.get('car')] ? params.get('car') : 'rasket';
 // Provbanan för höjdmotorn finns bara i dev-läge (?level=provbana)
-const DEV_LEVELS = import.meta.env.DEV ? [provbana] : [];
+const DEV_LEVELS = import.meta.env.DEV ? [provbana, angen] : [];
 const level = [...LEVELS, ...DEV_LEVELS].find((l) => l.id === params.get('level')) || LEVELS[0];
 const opponents = params.has('ai') ? Math.max(0, Math.min(7, +params.get('ai') || 0)) : 7;
 

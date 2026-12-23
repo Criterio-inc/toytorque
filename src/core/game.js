@@ -182,7 +182,7 @@ export class Game {
     this.gfxTier = tier;
     this._gfx = { times: [], t: 0, good: 0, capHits: 0 };
     this.post.enabled = true;
-    this.post.setQuality({ ao: tier < 1, bloom: this.gfxMode !== 'low' });
+    this.post.setQuality({ ao: tier < 1, bloom: this.gfxMode !== 'low', lens: tier < 2 });
     const pr = Math.min(window.devicePixelRatio || 1, tier >= 2 ? 1 : 1.5);
     if (this.renderer.getPixelRatio() !== pr) {
       this.renderer.setPixelRatio(pr);
@@ -375,6 +375,7 @@ export class Game {
     this.camera.fov = BASE_FOV; // ny kamera utgår alltid från grund-FOV
     const groundAt = this.track.ground?.heightAt ?? null;
     this.chase = new ChaseCamera(this.camera, this.world, this.RAPIER, groundAt);
+    this.chase.tune = L.camera ?? null; // banan kan vilja ha kameran lägre och närmare
     this.chase.mode = this.cameraMode ?? 0; // kameraläget följer med mellan loppen (menyn sparar det)
     // Spelare 2 får en egen kamera och en egen följekamera (nedre halvan)
     this.camera2 ||= new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 200);
@@ -591,6 +592,7 @@ export class Game {
     }
     this.trackGroup?.userData.animate?.(this.clock.elapsedTime);
     this.sky?.userData.tick(this.clock.elapsedTime);
+    this.levelGroup.userData.tick?.(this.clock.elapsedTime, this); // vind och annat som lever i miljön
     this.post.setSpeed(Math.abs(this.player.speed) / this.player.def.topSpeed);
     this.weapons.lowFx = this.gfxTier >= 2; // enkel grafik ger glesare vapeneffekter
     this.weapons.render(dt);
@@ -609,6 +611,9 @@ export class Game {
         introLeft: this.race.intro, introLen: this.race.introLen, gridCenter: this.gridCenter,
       });
     }
+
+    this.camera.updateMatrixWorld();
+    this.post.setFocus(root.position, this.cars.map((c) => c.model.root.position));
 
     // Skuggkameran följer bilen så skuggorna blir skarpa
     this.sun.target.position.copy(root.position);
