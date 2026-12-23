@@ -19,6 +19,7 @@ import { Events } from './events.js';
 import { Ghost } from '../race/ghost.js';
 import { StartFx } from '../ui/startFx.js';
 import { Post } from './post.js';
+import { markCar } from './lens.js';
 import { Dust } from '../vehicle/dust.js';
 
 // Dammfärg per bana (sand, grus, gatudamm; annars ljus däckrök)
@@ -421,6 +422,7 @@ export class Game {
 
   _addCar(vehicle, ai, name, isPlayer) {
     const model = new CarModel(vehicle);
+    markCar(model.root);
     this.raceGroup.add(model.root);
     const racer = this.race.addRacer(vehicle, { name, isPlayer });
     const car = { vehicle, model, ai, racer };
@@ -613,7 +615,7 @@ export class Game {
     }
 
     this.camera.updateMatrixWorld();
-    this.post.setFocus(root.position, this.cars.map((c) => c.model.root.position));
+    this.post.setFocus(root.position);
 
     // Skuggkameran följer bilen så skuggorna blir skarpa
     this.sun.target.position.copy(root.position);

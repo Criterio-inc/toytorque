@@ -13,7 +13,6 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 // (tunna grässtrån flimrar utan den), och ersätter då RenderPass.
 // ---------------------------------------------------------------------------
 
-export const MAX_CARS = 8;
 const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 const depthFns = `
@@ -68,7 +67,6 @@ const GATHER = `
 // Full upplösning: skarp bild där det är skarpt. Alfa blir 1 på bilarna.
 const MIX = `
   uniform sampler2D tScene, tBlur, tDepth; uniform float focus, aperture, maxCoc, hold, height;
-  uniform mat4 unproj; uniform vec3 cars[${MAX_CARS}]; uniform int carN;
   varying vec2 vUv; ${depthFns}
   void main() {
     float d = texture2D(tDepth, vUv).r, z = viewZ(d);
@@ -76,13 +74,7 @@ const MIX = `
     vec4 b = texture2D(tBlur, vUv);
     float c = max(min(aperture * abs(q) / z, maxCoc), b.a) * height;
     vec3 col = mix(min(texture2D(tScene, vUv).rgb, vec3(12.0)), b.rgb, smoothstep(0.5, 2.2, c));
-    vec4 w = unproj * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); w.xyz /= w.w;
-    float car = 0.0;
-    for (int i = 0; i < ${MAX_CARS}; i++) {
-      if (i >= carN) break;
-      vec3 o = w.xyz - cars[i];
-      if (o.y > -0.115 && dot(o, o) < 0.125) car = 1.0;
-    }
+    float car = clamp(1.0 - texture2D(tScene, vUv).a, 0.0, 1.0); // bilarnas material skriver noll i alfa, se markCar
     gl_FragColor = vec4(col, car);
   }`;
 
@@ -113,6 +105,27 @@ const MOTION = `
 const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
 const U = (value) => ({ value });
 
+// Bilarna hålls utanför rörelseoskärpan. Deras material skriver noll i bildens
+// alfakanal medan linsen ritar, så att masken följer bilen på bildpunkten när.
+const carMask = U(0);
+export function markCar(root) {
+  root.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) {
+      if (m.transparent || m.userData.carMask) continue;
+      m.userData.carMask = true;
+      const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+      m.onBeforeCompile = (shader, renderer) => {
+        before.call(m, shader, renderer);
+        shader.uniforms.carMask = carMask;
+        shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float carMask;\nvoid main() {')
+          .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = 1.0 - carMask;');
+      };
+      m.customProgramCacheKey = () => key + '|bil';
+      m.needsUpdate = true;
+    }
+  });
+}
+
 export class LensPass extends Pass {
   constructor(scene, camera) {
     super();
@@ -127,7 +140,6 @@ export class LensPass extends Pass {
     const s = this.u = {
       near: U(0.03), far: U(200), focus: U(1.2), aperture: U(0.012), maxCoc: U(0.014), hold: U(0.3), height: U(500),
       unproj: U(new THREE.Matrix4()), prev: U(new THREE.Matrix4()), shutter: U(0), aspect: U(1),
-      cars: U(Array.from({ length: MAX_CARS }, () => new THREE.Vector3())), carN: U(0),
       tScene: U(this.full.texture), tDepth: U(this.full.depthTexture), tHalf: U(this.half.texture), tBlur: U(this.blur.texture), tMix: U(this.mixed.texture),
       texel: U(new THREE.Vector2()), texelHalf: U(new THREE.Vector2()), heightHalf: U(250),
     };
@@ -135,7 +147,7 @@ export class LensPass extends Pass {
     this.quads = {
       prep: new FullScreenQuad(mat(PREP, { tScene, tDepth, near, far, focus, aperture, maxCoc, hold, texel: s.texel })),
       gather: new FullScreenQuad(mat(GATHER, { tHalf: s.tHalf, texel: s.texelHalf, height: s.heightHalf, maxCoc })),
-      mix: new FullScreenQuad(mat(MIX, { tScene, tDepth, tBlur: s.tBlur, near, far, focus, aperture, maxCoc, hold, height: s.height, unproj: s.unproj, cars: s.cars, carN: s.carN })),
+      mix: new FullScreenQuad(mat(MIX, { tScene, tDepth, tBlur: s.tBlur, near, far, focus, aperture, maxCoc, hold, height: s.height })),
       motion: new FullScreenQuad(mat(MOTION, { tMix: s.tMix, tDepth, unproj: s.unproj, prev: s.prev, shutter: s.shutter, aspect: s.aspect })),
     };
     this.opts = {};
@@ -150,14 +162,11 @@ export class LensPass extends Pass {
     this.motion = motion;
   }
 
-  // Skärpan läggs på `target` och bilarna hålls utanför rörelseoskärpan
-  setFocus(target, cars) {
+  // Skärpan läggs på `target`
+  setFocus(target) {
     const want = Math.max(0.35, this._pos.setFromMatrixPosition(this.camera.matrixWorld).distanceTo(target));
     const f = this.u.focus;
     f.value += (want - f.value) * (Math.abs(want - f.value) > 3 ? 1 : 0.25);
-    const n = Math.min(MAX_CARS, cars.length);
-    for (let i = 0; i < n; i++) this.u.cars.value[i].copy(cars[i]);
-    this.u.carN.value = n;
   }
 
   setSize(w, h) {
@@ -171,8 +180,13 @@ export class LensPass extends Pass {
   render(renderer, writeBuffer) {
     const { camera } = this, u = this.u;
     renderer.setRenderTarget(this.full);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearAlpha(1);
     renderer.clear();
+    carMask.value = 1;
     renderer.render(this.scene, camera);
+    carMask.value = 0;
+    renderer.setClearAlpha(alpha);
     u.near.value = camera.near; u.far.value = camera.far;
     this._vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     u.unproj.value.copy(this._vp).invert();

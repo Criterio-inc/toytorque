@@ -24,7 +24,7 @@ export function buildTrackMesh(scene, data, theme = {}) {
   );
   line.rotation.x = -Math.PI / 2;
   line.rotation.z = Math.atan2(t0.x, t0.z);
-  line.position.set(p0.x, p0.y + 0.006, p0.z);
+  line.position.set(p0.x, p0.y + (theme.lineLift ?? 0.006), p0.z);
   line.receiveShadow = true;
   group.add(line);
 
@@ -46,6 +46,7 @@ function meshFor(data, theme, group, roadMat) {
   roadGeo.setIndex(Array.from(road.idx));
   roadGeo.computeVertexNormals();
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.visible = !theme.covered; // banan lägger en egen gång över hela vägen
   roadMesh.receiveShadow = true;
   roadMesh.castShadow = true;
   group.add(roadMesh);

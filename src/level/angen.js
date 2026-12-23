@@ -3,7 +3,8 @@ import { tradgarden } from './tradgarden.js';
 import { addStoneBridge } from './stoneBridge.js';
 import { terrainGeometry } from './terrain.js';
 import { makeMudPath, soilMaterial } from './mudArt.js';
-import { growMeadow, scatterStones, scatterLeaves, addBirches, addSplitFence, addCottage, addForestEdge, meadowTick } from './meadowArt.js';
+import { growMeadow, scatterStones, scatterLeaves, addBirches, addSplitFence, addCottage, addForestEdge } from './meadowArt.js';
+import { plantTick } from './plants.js';
 import { rng } from './artKit.js';
 
 // ---------------------------------------------------------------------------
@@ -80,7 +81,7 @@ export const angen = {
       ...scatterStones(scene, world, RAPIER, { track, ground: gy, onBridge }),
       ...scatterLeaves(scene, { track, ground: gy, onBridge }),
     ];
-    if (scene) scene.userData.tick = meadowTick(meshes);
+    if (scene) scene.userData.tick = plantTick(meshes);
     return [];
   },
 };

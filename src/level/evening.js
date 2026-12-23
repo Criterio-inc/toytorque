@@ -33,8 +33,12 @@ export function evening(level) {
   return {
     ...level,
     ...DUSK,
+    // Banan kan justera skymningen: evening: { look, lighting }
+    look: { ...DUSK.look, ...level.evening.look },
+    lighting: { ...DUSK.lighting, ...level.evening.lighting },
     // Banor med vanlig väg (inte Kvarterets egna gator) får den våt via vägtemat
     trackTheme: { ...level.trackTheme, roadRough: 0.22, wet: true },
+    dust: level.dust && new THREE.Color(level.dust).multiplyScalar(0.4).getHex(), // dammet lyser inte av sig självt
     night: true,
     name: `${level.name}, kväll`,
     environment(ctx) {

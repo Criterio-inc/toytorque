@@ -4,6 +4,7 @@ import { rng, artCache, canvas, toTex, box, shadowed, fixedBody, boxCollider } f
 import { G, groups } from '../core/physics.js';
 import { limb, smoothNormals, trunkGeo } from './foliage.js';
 import { patchMap } from './mudArt.js';
+import { plantMaterial, leafCardMaterial, tuftGeo, geo, patches } from './plants.js';
 
 const cached = artCache();
 
@@ -12,92 +13,6 @@ const cached = artCache();
 // sten och björklöv, björkar, gärdesgård och en faluröd stuga i bakgrunden.
 // Allt som växer rör sig i vinden och böjer sig undan för bilarna.
 // ---------------------------------------------------------------------------
-
-const BEND = 6; // så många bilar böjer gräset samtidigt (de närmaste)
-const wind = { time: { value: 0 }, cars: { value: Array.from({ length: BEND }, () => new THREE.Vector3(0, -99, 0)) }, eye: { value: new THREE.Vector3() }, car: { value: new THREE.Vector3() } };
-
-// Material för allt som växer. Vertexattributet tip är 0 vid roten och 1 i toppen.
-// Solljus genom strået: starkast när man tittar mot solen.
-function plantMaterial(key, { through = 1.5, sway = 1 } = {}) {
-  return cached('plant' + key, () => {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime: wind.time, uCars: wind.cars, uEye: wind.eye, uCar: wind.car });
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', `#include <common>
-          attribute float tip; varying float vTip; uniform float uTime; uniform vec3 uCars[${BEND}], uEye, uCar;`)
-        // Normalen pekar mest uppåt: då ljussätts gräset som en mjuk yta i stället för som tusen blad
-        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal * vec3(0.55, 0.3, 0.55) + vec3(0.0, 0.85, 0.0));')
-        .replace('#include <project_vertex>', `
-          vTip = tip;
-          vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-          vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-          float k = tip * tip, high = max(0.0, wp.y - root.y);
-          float gust = sin(uTime * 0.9 - root.x * 0.35 - root.z * 0.22) * 0.5 + 0.5;
-          vec2 w = vec2(sin(uTime * 2.1 + root.x * 1.7 + root.z), cos(uTime * 1.7 + root.z * 1.9)) * 0.045 + vec2(0.11, 0.05) * gust;
-          wp.xz += w * k * high * ${(3.2 * sway).toFixed(2)};
-          for (int i = 0; i < ${BEND}; i++) {
-            vec2 d = root.xz - uCars[i].xz; float l = length(d);
-            float p = (1.0 - smoothstep(0.12, 0.5, l)) * step(abs(root.y - uCars[i].y), 0.7);
-            wp.xz += (l > 0.001 ? d / l : vec2(1.0, 0.0)) * p * k * min(high, 0.3) * 1.1;
-            wp.y -= p * high * 0.72 * tip;
-          }
-          // Fri sikt: strån mellan kameran och bilen fälls ihop, annars täcker ett enda strå halva bilden
-          vec2 ab = uCar.xz - uEye.xz, ap = root.xz - uEye.xz;
-          float along = clamp(dot(ap, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
-          float clear = smoothstep(0.16, 0.5, length(ap - ab * along)) * smoothstep(0.25, 0.95, length(ap));
-          wp.y = root.y + (wp.y - root.y) * mix(0.16, 1.0, clear);
-          vec4 mvPosition = viewMatrix * wp;
-          gl_Position = projectionMatrix * mvPosition;`)
-        .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = wp;\n#endif');
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vTip;')
-        // Bladens baksida ska inte vändas mot marken: normalen är vald för ytan, inte för det enskilda strået
-        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <opaque_fragment>', `
-          #if NUM_DIR_LIGHTS > 0
-            float back = pow(max(0.0, dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.0);
-            outgoingLight += reflectedLight.directDiffuse * back * ${through.toFixed(2)} * vTip;
-          #endif
-          outgoingLight *= mix(0.3, 1.12, smoothstep(0.0, 0.75, vTip)); // mörkt nere mellan stråna
-          #include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey = () => 'plant' + key + through + sway;
-    return m;
-  });
-}
-
-// En tofs: strån som breder ut sig från en punkt, höjden 1 (skalas per instans)
-function tuftGeo(seed, blades, { spread = 0.1, width = 0.0042, lean = 0.42, bend = 0.6 } = {}) {
-  const r = rng(seed), pos = [], nor = [], col = [], tip = [], idx = [];
-  for (let b = 0; b < blades; b++) {
-    const a = r() * 6.283, d = Math.sqrt(r()) * spread, bx = Math.cos(a) * d, bz = Math.sin(a) * d;
-    const dir = a + (r() - 0.5) * 2.2, L = lean * (0.3 + r()), h = 0.5 + r() * 0.5, w = width * (0.7 + r() * 0.6);
-    const sx = -Math.sin(dir), sz = Math.cos(dir), base = pos.length / 3;
-    const warm = r(), c = warm < 0.2 ? [1.35, 1.0, 0.75] : [0.6 + warm * 0.34, 0.84 + r() * 0.16, 0.36 + r() * 0.18];
-    // Fyra nivåer: rot, två knän och spets. Höjden är i enheter av tofsens höjd, bredd och lutning i meter.
-    for (const [t, ww] of [[0, 1], [0.38, 0.95], [0.72, 0.62], [1, 0]]) {
-      const o = L * bend * t * t, y = h * (t - 0.16 * L * t * t);
-      for (const s of ww ? [-1, 1] : [0]) {
-        pos.push(bx + Math.cos(dir) * o + sx * w * ww * s, y, bz + Math.sin(dir) * o + sz * w * ww * s);
-        nor.push(Math.cos(dir) * 0.8 + sx * s * 0.6, 0.35, Math.sin(dir) * 0.8 + sz * s * 0.6);
-        col.push(...c); tip.push(t * h);
-      }
-    }
-    const q = base; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2, q + 2, q + 3, q + 4, q + 3, q + 5, q + 4, q + 4, q + 5, q + 6);
-  }
-  return geo(pos, nor, col, tip, idx);
-}
-
-function geo(pos, nor, col, tip, idx) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
-  g.setIndex(idx);
-  return g;
-}
 
 // Blommor: stjälk och krona i ett stycke, höjden 1 m (skalas), kronan i verklig storlek vid s = 0.4
 function flowerGeo(kind) {
@@ -126,28 +41,6 @@ function flowerGeo(kind) {
     }
     return geo(pos, nor, col, tip, idx);
   });
-}
-
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-
-// Instanser i rutor: rutor utanför bild eller för långt bort ritas inte alls, och
-// tofsarna ligger i slumpad ordning så att en avlägsen ruta kan ritas med färre.
-function patches(scene, geometry, material, list, { cell = 6, far = 34, thin = true, cast = false } = {}) {
-  const map = new Map(), out = [];
-  for (const it of list) { const k = `${Math.floor(it.x / cell)},${Math.floor(it.z / cell)}`; (map.get(k) || map.set(k, []).get(k)).push(it); }
-  for (const items of map.values()) {
-    const mesh = new THREE.InstancedMesh(geometry, material, items.length);
-    items.forEach((it, i) => {
-      _q.setFromEuler(_e.set(it.rx ?? 0, it.ry ?? 0, it.rz ?? 0));
-      mesh.setMatrixAt(i, _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(it.s ?? 1, it.h ?? it.s ?? 1, it.s ?? 1)));
-      mesh.setColorAt(i, _c.setRGB(...(it.c ?? [1, 1, 1])));
-    });
-    mesh.computeBoundingSphere();
-    mesh.receiveShadow = true; mesh.castShadow = cast;
-    mesh.userData.full = items.length; mesh.userData.far = far; mesh.userData.thin = thin;
-    scene.add(mesh); out.push(mesh);
-  }
-  return out;
 }
 
 // ground(x, z), roadDist(x, z), free(x, z, r): platsen är ledig
@@ -208,14 +101,16 @@ const stoneGeos = () => cached('stoneGeos', () => [5, 9, 14].map((seed) => {
 }));
 const stoneMat = () => cached('stoneMat', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, envMapIntensity: 0.7 }));
 
-export function scatterStones(scene, world, RAPIER, { track, ground, onBridge, seed = 9 }) {
+// loose: bara småsten, utan de stora fasta stenarna (de har kolliderare). light: ljusare sten.
+export function scatterStones(scene, world, RAPIER, { track, ground, onBridge, seed = 9, loose = false, light = 0 }) {
+  if (loose) world = null;
   const r = rng(seed), lists = [[], [], []], { pts, normals, N, roadHalf } = track;
   const body = world ? fixedBody(world, RAPIER) : null;
-  const tone = () => { const t = 0.17 + r() * r() * 0.3, w = r() * 0.08; return [t + w, t + w * 0.5, t - w * 0.4]; };
+  const tone = () => { const t = 0.17 + light + r() * r() * 0.3, w = r() * 0.08; return [t + w, t + w * 0.5, t - w * 0.4]; };
   for (let i = 0; i < N; i++) for (let k = 0; k < 9; k++) {
     const side = r() < 0.5 ? -1 : 1, u = r();
     // Småsten samlas i kanten, där hjulen har sprätt undan dem. Större sten ligger utanför stigen och är fast.
-    const big = u > 0.965, s = big ? 0.07 + Math.pow(r(), 2) * 0.13 : 0.004 + Math.pow(r(), 4) * 0.018;
+    const big = !loose && u > 0.965, s = big ? 0.07 + Math.pow(r(), 2) * 0.13 : 0.004 + Math.pow(r(), 4) * 0.018;
     const off = big ? roadHalf + 0.45 + s + r() * 1.3 : u < 0.2 ? r() * roadHalf * 0.9 : roadHalf - 0.22 + r() * r() * 0.8;
     const x = pts[i].x + normals[i].x * off * side + (r() - 0.5) * 0.6, z = pts[i].z + normals[i].z * off * side + (r() - 0.5) * 0.6;
     if (onBridge(x, z)) continue;
@@ -239,7 +134,8 @@ function smallStone(i) {
 }
 
 // Fallna björklöv: gula, några bruna, lite kupade
-export function scatterLeaves(scene, { track, ground, onBridge, seed = 12 }) {
+// tone(r, x, z): lövets färg, eller null för inget löv där
+export function scatterLeaves(scene, { track, ground, onBridge, seed = 12, per = 5, size = 1, tone = null }) {
   if (!scene) return [];
   const g = cached('leafGeo', () => {
     const pos = [], nor = [], col = [], tip = [], idx = [];
@@ -250,12 +146,13 @@ export function scatterLeaves(scene, { track, ground, onBridge, seed = 12 }) {
     return geo(pos, nor, col, tip, idx);
   });
   const r = rng(seed), list = [], { pts, normals, N, roadHalf } = track;
-  for (let i = 0; i < N; i++) for (let k = 0; k < 5; k++) {
+  for (let i = 0; i < N; i++) for (let k = 0; k < per; k++) {
     const side = r() < 0.5 ? -1 : 1, off = (r() < 0.3 ? r() * 0.9 : 0.75 + r() * 0.6) * roadHalf;
     const x = pts[i].x + normals[i].x * off * side + (r() - 0.5) * 0.6, z = pts[i].z + normals[i].z * off * side + (r() - 0.5) * 0.6;
     if (onBridge(x, z)) continue;
-    const t = r(), c = t < 0.62 ? [1, 0.6 + r() * 0.16, 0.08] : t < 0.85 ? [0.85, 0.32, 0.07] : [0.42, 0.24, 0.11];
-    list.push({ x, z, y: ground(x, z) + 0.016, ry: r() * 6.28, rx: (r() - 0.5) * 0.5, rz: (r() - 0.5) * 0.5, s: 0.015 + r() * 0.012, c });
+    const t = r(), c = tone ? tone(r, x, z) : t < 0.62 ? [1, 0.6 + r() * 0.16, 0.08] : t < 0.85 ? [0.85, 0.32, 0.07] : [0.42, 0.24, 0.11];
+    if (!c) continue;
+    list.push({ x, z, y: ground(x, z) + 0.016, ry: r() * 6.28, rx: (r() - 0.5) * 0.5, rz: (r() - 0.5) * 0.5, s: (0.015 + r() * 0.012) * size, c });
   }
   const m = cached('leafMat', () => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 }));
   return patches(scene, g, m, list, { cell: 8, far: 26, cast: true });
@@ -319,17 +216,7 @@ const birchLeafMat = () => cached('birchLeaf', () => {
       x.save(); x.translate(lx, ly); x.rotate((r() - 0.5) * 2.4); x.beginPath(); x.moveTo(0, -L); x.quadraticCurveTo(L * 0.95, 0, 0, L); x.quadraticCurveTo(-L * 0.95, 0, 0, -L); x.fill(); x.restore();
     }
   }
-  const m = new THREE.MeshLambertMaterial({ map: toTex(c, { repeat: false }), alphaTest: 0.4, vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <opaque_fragment>', `
-        #if NUM_DIR_LIGHTS > 0
-          float back = pow(max(0.0, dot(normalize(-vViewPosition), directionalLights[0].direction)), 2.0);
-          outgoingLight += diffuseColor.rgb * directionalLights[0].color * back * 0.16; // solen lyser igenom kronan
-        #endif
-        #include <opaque_fragment>`);
-  };
-  return m;
+  return leafCardMaterial(toTex(c, { repeat: false }));
 });
 
 const woodMat = () => cached('greyWood', () => {
@@ -397,21 +284,4 @@ export function addForestEdge(scene, { radius = 100, h = 25 } = {}) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 64, 1, true), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.BackSide, emissive: 0x2a2a1c }));
   m.position.y = h / 2 - 0.6;
   scene.add(m);
-}
-
-// Körs varje bildruta: vinden, bilarna som böjer gräset, och vilka rutor som ritas
-export function meadowTick(meshes) {
-  const v = new THREE.Vector3();
-  return (t, game) => {
-    wind.time.value = t;
-    const eye = wind.eye.value.copy(game.camera.position);
-    wind.car.value.copy(game.p1 ? game.p1.model.root.position : eye);
-    const near = game.cars.map((c) => c.model.root.position).sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye));
-    for (let i = 0; i < BEND; i++) near[i] ? wind.cars.value[i].copy(near[i]) : wind.cars.value[i].set(0, -99, 0);
-    for (const m of meshes) {
-      const b = m.boundingSphere, d = v.copy(b.center).distanceTo(eye) - b.radius, F = m.userData.far;
-      m.visible = d < F;
-      if (m.visible && m.userData.thin) m.count = Math.max(1, Math.ceil(m.userData.full * (d < 7 ? 1 : 1 - 0.72 * Math.min(1, (d - 7) / (F - 7)))));
-    }
-  };
 }

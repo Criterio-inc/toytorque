@@ -1,10 +1,15 @@
 import {
-  makeLawn, makeGravelPath, addStoneWalls, stairs, waterRims, makeWater, makePaving,
+  addStoneWalls, stairs, waterRims, makeWater, makePaving,
   greenhouseBase, makeGreenhouse, addPlants, addHedges, addBenches, addLoosePot,
   addPergola, addGardenTools,
 } from './gardenArt.js';
+import { makeTurf, makeGravelWalk, brickEdging } from './gardenGround.js';
+import { growLawn } from './gardenGrowth.js';
+import { addPark } from './gardenPark.js';
+import { scatterStones, scatterLeaves } from './meadowArt.js';
+import { plantTick } from './plants.js';
 import { addStoneBridge } from './stoneBridge.js';
-import { rng } from './warehouseArt.js';
+import { rng } from './artKit.js';
 
 // ---------------------------------------------------------------------------
 // Nivå: Trädgården. Botanisk trädgård under ett växthustak i riktig skala
@@ -20,7 +25,7 @@ export const tradgarden = {
   layout: 3, // terräng och bro sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
   sky: 0xbfe3ff,
-  fog: { near: 45, far: 150, color: 0xd6ecf5 },
+  fog: { near: 14, far: 240, color: 0xd6dfc6 }, // fuktig växthusluft
   floor: { size: 86 },
   walls: { height: 6 },
 
@@ -70,31 +75,39 @@ export const tradgarden = {
     checkpointHalf: 6,
   },
 
-  trackTheme: { road: '#b6a584', roadRough: 0.92, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, embank: 0x6f8c48 },
+  dust: 0x9a8a6c,
+  trackTheme: { covered: true, lineLift: 0.018, road: '#8d7c60', roadRough: 0.92, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, embank: 0x6f8c48 },
   skyGradient: [0x2f7fd8, 0xa9d6f6, 0xe6f2e2],
-  skyDome: { top: 0x1560cc, horizon: 0x8cc6f4, cloud: 0xffffff, cloudShade: 0x93a9c8, coverage: 0.5 },
-  look: { ao: 0 }, // hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
+  skyDome: { top: 0x4f8fd6, horizon: 0xdbe7e4, cloud: 0xfffaf0, cloudShade: 0xb4c0c8, coverage: 0.5 },
+  // ao av: hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
+  look: { ao: 0, bloom: 0.28, saturation: 1.04, contrast: 1.06, warmth: 0.01, vignette: 0.16, speedBlur: 0, sharpen: 0.1 },
   lighting: {
-    sun: { color: 0xffecc8, intensity: 3.3, offset: [16, 20, 10] },
-    hemi: { sky: 0xaecfff, ground: 0x4f6c32, intensity: 0.5 },
-    shadow: { range: 24, size: 3072 },
-    exposure: 1.08,
-    envIntensity: 0.6,
+    // Förmiddagssol snett framför startrakan: bladen lyser i motljus och palmerna kastar långa skuggor över gången
+    sun: { color: 0xffe2b4, intensity: 5.6, offset: [-13, 15, 20] },
+    hemi: { sky: 0xd4dcd8, ground: 0x5c6038, intensity: 0.75 },
+    shadow: { range: 16, size: 3072 },
+    exposure: 0.98,
+    envIntensity: 0.32,
   },
 
   statics: [],
   props: [],
 
-  evening: true, // banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet
+  // Banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet.
+  // Växterna sväljer ljus, så skymningen får vara ljusare här än på gatan.
+  evening: {
+    look: { ao: 0 },
+    lighting: { sun: { color: 0xffa76a, intensity: 3.2, offset: [-26, 9, 14] }, hemi: { sky: 0x8d9fe0, ground: 0x4a4a48, intensity: 1.7 }, exposure: 1.25 },
+  },
   environment({ scene, world, RAPIER, track }) {
-    return buildGarden({ scene, world, RAPIER, track });
+    return buildGarden({ scene, world, RAPIER, track, night: this.night });
   },
 };
 
 const SIZE = 86;
 const POND = { x: -18, z: 3, r: 4.5 };
 
-function buildGarden({ scene, world, RAPIER, track }) {
+function buildGarden({ scene, world, RAPIER, track, night }) {
   const r = rng(77);
   const clearance = track.roadHalf + track.barrier.thick;
   const roadDist = (x, z) => Math.sqrt(track.nearest(x, z).d2);
@@ -106,9 +119,11 @@ function buildGarden({ scene, world, RAPIER, track }) {
     return Math.max(...hs) - Math.min(...hs) < tol;
   };
 
-  makeLawn(scene, world, RAPIER, { size: SIZE, ground: track.ground });
+  const live = []; // det som rör sig i vinden och ger vika för bilarna
+  makeTurf(scene, { size: SIZE, ground: track.ground });
+  addPark(scene, { night });
   makeGreenhouse(scene, world, RAPIER, { size: SIZE, eave: 6, crown: 15.5 });
-  makeGravelPath(scene, track);
+  makeGravelWalk(scene, track);
 
   // --- murar, bäddar och terrasser -----------------------------------------
   const B = 0.7, E = SIZE / 2 - 0.4; // bäddhöjd längs glasväggarna, insidan av sockeln
@@ -294,16 +309,32 @@ function buildGarden({ scene, world, RAPIER, track }) {
       flowers.push({ x: f.x, z: f.z, y: 0, s: 0.8 + r() * 0.3 });
     }
   }
-  addHedges(scene, world, RAPIER, hedges);
+  live.push(...(addHedges(scene, world, RAPIER, hedges) ?? []));
 
   // Pergolan med klätterrosor efter starten
-  addPergola(scene, world, RAPIER, { ax: -32, az: 7, bx: -32, bz: 18, clear: 2.62, h: 2.05, flowers, bushes, seed: 4 });
+  live.push(...(addPergola(scene, world, RAPIER, { ax: -32, az: 7, bx: -32, bz: 18, clear: 2.62, h: 2.05, flowers, bushes, seed: 4 }) ?? []));
+
+  // Rabatter längs raksträckorna, en halv meter från tegelkanten. Bara växter: bilarna kör rakt igenom.
+  if (scene) {
+    const q = rng(91), { N, pts, normals, tangents, spacing, roadHalf } = track;
+    for (let i = 0; i < N; i++) for (const side of [1, -1]) {
+      const a = tangents[(i - 6 + N) % N], b = tangents[(i + 6) % N], turn = Math.asin(Math.max(-1, Math.min(1, a.x * b.z - a.z * b.x)));
+      if (turn * side < -0.25 || track.isBridge[i] || track.embank?.[i]) continue; // fri sikt genom innerkurvorna
+      if (Math.sin(i * 0.11 + side * 1.9) + Math.sin(i * 0.047 + side) < 0.15) continue; // rabatt i längder om några meter, sedan gräs
+      for (let k = 0; k < 4; k++) {
+        const off = (roadHalf + 0.5 + (k % 2) * 0.32 + q() * 0.2) * side, s = (k / 4 + q() * 0.2) * spacing;
+        const x = pts[i].x + normals[i].x * off + tangents[i].x * s, z = pts[i].z + normals[i].z * off + tangents[i].z * s;
+        if (roadDist(x, z) < roadHalf + 0.38 || blocked(x, z, 0.2) || hedges.some((H) => Math.hypot(H.x - x, H.z - z) < 0.9)) continue;
+        (k === 1 && q() < 0.4 ? ferns : flowers).push({ x, z, y: 0, s: 0.78 + q() * 0.3, single: true });
+      }
+    }
+  }
 
   // Starten: skottkärra, vattenkanna och jordsäckar vid gången
   addGardenTools(scene, world, RAPIER, { x: -29.2, z: -10, rot: 0 });
 
   for (const list of [pots, bushes, ferns, flowers, palms, cypress, topiary]) for (const p of list) if (!p.onBed) p.y = (p.y ?? 0) + gy(p.x, p.z);
-  addPlants(scene, world, RAPIER, { pots, bushes, ferns, flowers, palms, cypress, topiary });
+  live.push(...(addPlants(scene, world, RAPIER, { pots, bushes, ferns, flowers, palms, cypress, topiary }) ?? []));
   addBenches(scene, world, RAPIER, [
     { x: T.x - 1.8, z: T.z, y: T.h, rotY: Math.PI / 2 },
     { x: POND.x, z: POND.z - (POND.r + 1.1), rotY: 0 },
@@ -321,5 +352,52 @@ function buildGarden({ scene, world, RAPIER, track }) {
     if (pots.some((p) => Math.hypot(p.x - pose.x, p.z - pose.z) < 1)) continue;
     loose.push(addLoosePot(scene, world, RAPIER, { x: pose.x, z: pose.z, y: gy(pose.x, pose.z) }));
   }
+  if (scene) {
+    dressGround({ scene, track, gy, walls, hedges, pots, palms, live });
+    scene.userData.tick = plantTick(live);
+  }
   return loose;
+}
+
+// Allt smått på marken: gräs, tegelkant, lösa korn, nedfallna blad och kronblad
+function dressGround({ scene, track, gy, walls, hedges, pots, palms, live }) {
+  const { roadHalf, isBridge, pts, N } = track, bridge = pts.filter((_, i) => isBridge[i] || isBridge[(i + 1) % N] || isBridge[(i - 1 + N) % N]);
+  const onBridge = (x, z) => bridge.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (roadHalf + 0.4) ** 2);
+  // Grovt rutnät över avståndet till vägen: exakt räkning behövs bara nära den
+  const M = SIZE + 2, coarse = new Float32Array(M * M);
+  for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) coarse[a * M + b] = Math.sqrt(track.nearest(b - M / 2 + 0.5, a - M / 2 + 0.5).d2);
+  const roadDist = (x, z) => {
+    const c = coarse[Math.floor(z + M / 2) * M + Math.floor(x + M / 2)];
+    if (c > roadHalf + 4) return c;
+    const n = track.nearest(x, z);
+    return n.d2 < 9 ? Math.max(Math.abs(n.lateral), Math.sqrt(Math.max(0, n.d2 - 0.1))) : Math.sqrt(n.d2);
+  };
+  // Hinder i rutor om två meter, så att varje grästofs bara prövas mot det som står intill
+  const cells = new Map(), key = (x, z) => Math.floor(x / 2) * 1000 + Math.floor(z / 2);
+  const add = (o, R) => { for (let x = o.x - R; x < o.x + R + 2; x += 2) for (let z = o.z - R; z < o.z + R + 2; z += 2) { const k = key(x, z); (cells.get(k) || cells.set(k, []).get(k)).push(o); } };
+  for (const W of [...walls, ...hedges]) add({ x: W.x, z: W.z, w: W.w / 2, d: W.d / 2, c: Math.cos(W.rotY ?? 0), s: Math.sin(W.rotY ?? 0) }, Math.hypot(W.w, W.d) / 2 + 0.3);
+  for (const p of pots) add({ x: p.x, z: p.z, r: 0.18 * (p.s ?? 1) }, 0.7);
+  for (const p of palms) add({ x: p.x, z: p.z, r: 0.2 }, 0.7);
+  const clip = (x, z) => {
+    const pond = Math.hypot(x - POND.x, z - POND.z) - POND.r - 1.9;
+    if (pond < 0) return -1;
+    let e = Math.max(0, 1 - pond / 0.14);
+    for (const o of cells.get(key(x, z)) ?? []) {
+      const dx = x - o.x, dz = z - o.z;
+      const d = o.r ? Math.hypot(dx, dz) - o.r : Math.max(Math.abs(dx * o.c - dz * o.s) - o.w, Math.abs(dx * o.s + dz * o.c) - o.d);
+      if (d < 0) return -1;
+      e = Math.max(e, 1 - d / 0.24);
+    }
+    return e;
+  };
+  live.push(
+    ...growLawn(scene, { size: SIZE - 1, roadHalf, ground: gy, roadDist, clip }),
+    ...brickEdging(scene, track, { onBridge }),
+    ...scatterStones(scene, null, null, { track, ground: gy, onBridge, loose: true, light: 0.12, seed: 19 }),
+    // Rosa kronblad under pergolan, annars gröna och gulnade blad
+    ...scatterLeaves(scene, { track, ground: gy, onBridge, seed: 23, per: 4, size: 0.9, tone: (r, x, z) => {
+      if (Math.abs(x + 32) < 3.4 && z > 5 && z < 21) return [0.9, 0.36 + r() * 0.2, 0.46];
+      const t = r(); return t < 0.45 ? null : t < 0.7 ? [0.5, 0.42, 0.08] : t < 0.88 ? [0.16, 0.24, 0.05] : [0.34, 0.2, 0.09];
+    } }),
+  );
 }

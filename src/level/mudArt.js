@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, artCache, valueNoise } from './artKit.js';
+import { rng, artCache, valueNoise, dataTex } from './artKit.js';
 import { bankY } from '../track/track.js';
 
 const cached = artCache();
@@ -49,13 +49,7 @@ function soilMaps() {
       const c = light ? [150, 104, 58] : [52, 34, 22];
       for (let j = 0; j < n; j++) { const i = ((Math.floor(y) + S) % S) * S + ((Math.floor(x) + S) % S); col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; x += Math.cos(a); y += Math.sin(a); }
     }
-    const tex = (d, srgb) => {
-      const t = new THREE.DataTexture(d, S, S);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
-      return t;
-    };
-    return [tex(col, true), tex(nor, false)];
+    return [dataTex(col, S, S, { srgb: true }), dataTex(nor, S, S)];
   });
 }
 
@@ -64,9 +58,7 @@ export function patchMap() {
   return cached('patchMap', () => {
     const S = 256, d = new Uint8Array(S * S * 4), ch = [61, 62, 63, 64].map((s) => valueNoise(S, S, 6, 4, rng(s)));
     for (let i = 0; i < S * S; i++) for (let k = 0; k < 4; k++) d[i * 4 + k] = Math.max(0, Math.min(255, ((ch[k][i] - 0.5) * 1.9 + 0.5) * 255));
-    const t = new THREE.DataTexture(d, S, S);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-    return t;
+    return dataTex(d, S, S, { aniso: 1 });
   });
 }
 
@@ -117,9 +109,10 @@ export function soilMaterial({ path = false } = {}) {
   });
 }
 
+// crown: hur mycket mitten och kanterna reser sig (0 = slät gång).
 // Stigen ritas ovanpå banans väg. Mitten och kanterna reser sig en centimeter,
 // hjulspåren ligger i vägens egen höjd så att hjulen varken svävar eller sjunker.
-export function makeMudPath(scene, track, { wide = 1.28, across = 22, sub = 3 } = {}) {
+export function makeMudPath(scene, track, { wide = 1.28, across = 22, sub = 3, crown = 1, bridge = 0.97, material = soilMaterial({ path: true }) } = {}) {
   if (!scene) return;
   const { pts, normals, N, roadHalf, isGap } = track, r = rng(821);
   const bump = valueNoise(256, 256, 32, 3, r), W = across + 1, pos = [], lane = [], uv = [], idx = [];
@@ -127,16 +120,19 @@ export function makeMudPath(scene, track, { wide = 1.28, across = 22, sub = 3 } 
   for (let j = 0; j <= rows; j++) {
     const i = Math.floor(j / sub) % N, k = (i + 1) % N, f = (j % sub) / sub;
     const L = (a, b) => a + (b - a) * f;
-    const cx = L(pts[i].x, pts[k].x), cy = L(pts[i].y, pts[k].y), cz = L(pts[i].z, pts[k].z), nx = L(normals[i].x, normals[k].x), nz = L(normals[i].z, normals[k].z);
+    const cx = L(pts[i].x, pts[k].x), cz = L(pts[i].z, pts[k].z), nx = L(normals[i].x, normals[k].x), nz = L(normals[i].z, normals[k].z);
     // På bron slutar stigen vid brokanten
-    const w = roadHalf * (track.isBridge?.[i] || track.isBridge?.[k] ? 0.97 : wide);
+    const w = roadHalf * (track.isBridge?.[i] || track.isBridge?.[k] ? bridge : wide);
+    // Vägen under är två trianglar per bit. Stigen räknas i samma trianglar, annars sticker vägen upp där en doserad kurva vrider sig.
+    const bi = bankY(track, i, roadHalf), bk = bankY(track, k, roadHalf), yA = pts[i].y + bi, yB = pts[i].y - bi, yC = pts[k].y + bk, yD = pts[k].y - bk;
+    const roadY = (e) => { const s = (e + 1) / 2; return f <= s ? yB + s * (yA - yB) + f * (yC - yA) : yB + f * (yD - yB) + s * (yC - yD); };
     const along = (j / sub) * track.spacing;
     const steep = Math.abs(pts[(i + 2) % N].y - pts[(i - 2 + N) % N].y) / (4 * track.spacing); // vatten blir inte stående i en backe
     for (let a = 0; a < W; a++) {
       const l = (a / across) * 2 - 1, off = l * w, x = cx + nx * off, z = cz + nz * off;
       const inRut = Math.exp(-Math.pow((Math.abs(l) - 0.46) / 0.2, 2));
       const n = bump[((Math.floor(z * 11) & 255) << 8) | (Math.floor(x * 11) & 255)];
-      let y = cy + Math.min(1, Math.max(-1, off / roadHalf)) * L(bankY(track, i, roadHalf), bankY(track, k, roadHalf)) + 0.006 + (1 - inRut) * (0.004 + n * 0.02);
+      let y = roadY(Math.min(1, Math.max(-1, off / roadHalf))) + 0.007 + (1 - inRut) * (0.004 + n * 0.02) * crown;
       const out = Math.abs(off) - roadHalf;
       if (out > 0 && track.ground && !track.isBridge?.[i]) y = Math.max(y - out * 0.05, track.ground.heightAt(x, z) + 0.012);
       pos.push(x, y, z); lane.push(l); uv.push(along, steep);
@@ -152,7 +148,9 @@ export function makeMudPath(scene, track, { wide = 1.28, across = 22, sub = 3 } 
   g.setAttribute('lane', new THREE.Float32BufferAttribute(lane, 1));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, soilMaterial({ path: true }));
+  // Vägen under dras mot kameran (se trackMesh), så stigen måste dras lite mer för att ligga överst
+  Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(g, material);
   mesh.receiveShadow = true; mesh.renderOrder = 1;
   scene.add(mesh);
 }
