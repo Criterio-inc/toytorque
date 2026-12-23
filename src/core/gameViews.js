@@ -104,6 +104,8 @@ export function makeSkyTexture(stops) {
 // Nivåns ljus (valfritt i nivådatan):
 //   lighting: { sun: {color, intensity, offset:[x,y,z]}, hemi: {sky, ground, intensity},
 //               exposure, envIntensity, shadow: {range, size} }
+// shadow.at: [x, z] ställer skuggbilden fast mitt i ett rum i stället för runt bilen. Inomhus
+// måste hela taket och alla väggar vara med, annars lyser solen rakt igenom längre bort.
 // shadow.range är hur långt från bilen (m) skuggor ritas. Stora utomhusbanor
 // behöver mer än standardvärdet för att träd och hus längre fram ska skugga vägen.
 export function applyLighting(g, Lt) {
@@ -138,6 +140,7 @@ export function applyLighting(g, Lt) {
     g.carLamp.distance = c.distance ?? 3;
     g.scene.add(g.carLamp);
   } else if (g.carLamp) g.scene.remove(g.carLamp);
+  g.sunAt = sh.at ? new THREE.Vector3(sh.at[0], 0, sh.at[1]) : null;
   const range = sh.range ?? 7, size = sh.size ?? 2048;
   const sc = g.sun.shadow.camera;
   sc.left = sc.bottom = -range; sc.right = sc.top = range;

@@ -148,6 +148,43 @@ export function box(w, h, d, x = 0, y = 0, z = 0, opts = 1) {
   return g;
 }
 
+// Låda med fasade kanter: normalerna delas mellan sidorna, så att fasen ser rundad ut och
+// fångar ljuset som en riktig kant. UV i meter / m, med u längs varje sidas längsta håll.
+export function softBox(w, h, d, x = 0, y = 0, z = 0, m = 1, bevel = null) {
+  const b = Math.min(bevel ?? Math.min(0.006, Math.min(w, h, d) * 0.22), Math.min(w, h, d) * 0.49), H = [w / 2, h / 2, d / 2], P = [], N = [], U = [], I = [], id = {};
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const p = (a + 1) % 3, q = (a + 2) % 3, long = H[p] >= H[q];
+    for (const sp of [-1, 1]) for (const sq of [-1, 1]) {
+      const v = [0, 0, 0], n = [0, 0, 0]; v[a] = s * H[a]; v[p] = sp * (H[p] - b); v[q] = sq * (H[q] - b); n[a] = s;
+      id[[a, s, sp, sq]] = P.length / 3; P.push(v[0] + x, v[1] + y, v[2] + z); N.push(...n);
+      U.push(...(long ? [(v[p] + H[p]) / m, (v[q] + H[q]) / m] : [(v[q] + H[q]) / m, (v[p] + H[p]) / m]));
+    }
+  }
+  // Hörnet hos sida a, givet lådans tre tecken
+  const at = (a, g) => id[[a, g[a], g[(a + 1) % 3], g[(a + 2) % 3]]];
+  const tri = (i, j, k, dir) => { // vänds så att den pekar utåt
+    const e = (t) => [P[t * 3] - P[i * 3], P[t * 3 + 1] - P[i * 3 + 1], P[t * 3 + 2] - P[i * 3 + 2]], A = e(j), B = e(k);
+    const c = (A[1] * B[2] - A[2] * B[1]) * dir[0] + (A[2] * B[0] - A[0] * B[2]) * dir[1] + (A[0] * B[1] - A[1] * B[0]) * dir[2];
+    if (c >= 0) I.push(i, j, k); else I.push(i, k, j);
+  };
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const c = (sp, sq) => id[[a, s, sp, sq]], dir = [0, 0, 0]; dir[a] = s;
+    tri(c(-1, -1), c(1, -1), c(1, 1), dir); tri(c(-1, -1), c(1, 1), c(-1, 1), dir);
+  }
+  for (let e = 0; e < 3; e++) { // kanterna som löper längs axel e
+    const a = (e + 1) % 3, c = (e + 2) % 3;
+    for (const sa of [-1, 1]) for (const sc of [-1, 1]) {
+      const g = (se) => { const v = [0, 0, 0]; v[e] = se; v[a] = sa; v[c] = sc; return v; }, dir = g(0);
+      tri(at(a, g(-1)), at(a, g(1)), at(c, g(1)), dir); tri(at(a, g(-1)), at(c, g(1)), at(c, g(-1)), dir);
+    }
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const g = [sx, sy, sz]; tri(at(0, g), at(1, g), at(2, g), g); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I);
+  return g;
+}
+
 // Skalar om en lådas UV så att texturen upprepas var `metres` meter
 export function boxWorldUV(geo, w, h, d, metres) {
   const uv = geo.attributes.uv;

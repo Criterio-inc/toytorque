@@ -66,6 +66,7 @@ export class ChaseCamera {
     this.RAPIER = RAPIER;
     this.groundAt = groundAt;
     this.mode = 0;
+    this.room = null; // rummets mått { x0, x1, z0, z1, H } på inomhusbanor (level.indoor)
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.lookAt = new THREE.Vector3();
@@ -158,6 +159,8 @@ export class ChaseCamera {
     const r = 1.2 + (1 - u) * 5.5;
     const h = 0.4 + (1 - u) * (1 - u) * 3.2;
     const sweep = new THREE.Vector3(c.x + Math.sin(ang) * r, c.y + h, c.z + Math.cos(ang) * r);
+    const R = this.room; // inomhus stannar svepet innanför väggarna och under taket
+    if (R) sweep.set(THREE.MathUtils.clamp(sweep.x, R.x0 + 0.5, R.x1 - 0.5), Math.min(sweep.y, R.H - 0.4), THREE.MathUtils.clamp(sweep.z, R.z0 + 0.5, R.z1 - 0.5));
     const look = new THREE.Vector3(c.x, c.y + 0.1, c.z);
     const k = Math.pow(u, 3); // sista biten glider in i följpositionen
     this.pos.lerpVectors(sweep, endPos, k);

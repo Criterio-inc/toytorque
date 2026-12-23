@@ -382,6 +382,7 @@ export class Game {
     this.camera2 ||= new THREE.PerspectiveCamera(BASE_FOV, 1, 0.03, 200);
     this.camera2.fov = BASE_FOV;
     this.chase2 = this.p2 ? new ChaseCamera(this.camera2, this.world, this.RAPIER, groundAt) : null;
+    for (const c of [this.chase, this.chase2]) if (c) c.room = this.level?.level?.indoor ?? null;
     document.body.classList.toggle('split', !!this.p2);
     if (!this.p2) { this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix(); }
     this.hud.setSplit?.(!!this.p2);
@@ -618,9 +619,10 @@ export class Game {
     this.post.setFocus(root.position);
 
     // Skuggkameran följer bilen så skuggorna blir skarpa
-    this.sun.target.position.copy(root.position);
+    const sunAt = this.sunAt ?? root.position;
+    this.sun.target.position.copy(sunAt);
     if (this.carLamp?.parent) this.carLamp.position.set(root.position.x, root.position.y + 1.1, root.position.z);
-    this.sun.position.copy(root.position).add(this.sunOffset);
+    this.sun.position.copy(sunAt).add(this.sunOffset);
 
     if (this.racer.lap !== this.lastLap) {
       this.lastLap = this.racer.lap;

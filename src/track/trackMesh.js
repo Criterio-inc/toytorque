@@ -51,6 +51,8 @@ function meshFor(data, theme, group, roadMat) {
   roadMesh.castShadow = true;
   group.add(roadMesh);
 
+  if (theme.ownEdges) return; // banan ritar även sidor, vallar och pelare själv (Köket)
+
   // Sidor och undersida på upphöjda delar
   const sides = sideGeometry(data);
   if (sides.idx.length) {
