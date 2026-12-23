@@ -73,7 +73,8 @@ export const kvarteret = {
   look: { ao: 0, contrast: 1.08, saturation: 1.05, warmth: 0.02, bloom: 0.26 },
   floor: { size: 180 },
 
-  trackTheme: { road: '#505154', roadRough: 0.92, side: 0xa58358, pillar: 0x8a6b45, barrierA: 0xc9c6bf, barrierB: 0xbfbcb4 },
+  // covered: gatorna har egen asfalt, betong och jord ovanpå hela vägen (addTrackSurfaces)
+  trackTheme: { covered: true, road: '#505154', roadRough: 0.92, side: 0xa58358, pillar: 0x8a6b45, barrierA: 0xc9c6bf, barrierB: 0xbfbcb4 },
 
   track: {
     scale: 1,

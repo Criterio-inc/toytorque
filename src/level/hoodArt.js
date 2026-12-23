@@ -344,30 +344,35 @@ export function addTrackSurfaces(B, track, kindAt) {
     const ya = gap ? 0.008 : a.y + 0.012, yb = gap ? 0.008 : b.y + 0.012;
     const da = gap ? 0 : bankY(track, i, h), db = gap ? 0 : bankY(track, j, h);
     const L = (p, n, s) => [p.x + n.x * h * s, p.z + n.z * h * s];
-    const [a1x, a1z] = L(a, na, 1), [a2x, a2z] = L(a, na, -1), [b1x, b1z] = L(b, nb, 1), [b2x, b2z] = L(b, nb, -1);
-    let uv;
-    const tile = { asphalt: 1, concrete: 1.5, pavers: 1.26, plywood: 2.4, dirt: 3, dirtDark: 3 }[kind];
-    if (kind === 'plywood' || kind === 'concrete' || kind === 'dirt' || kind === 'dirtDark') {
-      // Längs banan (skivor och plattor följer vägen)
-      const va = dist[i] / tile, vb = (dist[j] || track.length) / tile, w = (h * 2) / tile;
-      uv = [0, va, w, va, w, vb, 0, va, w, vb, 0, vb];
-    } else {
-      uv = [a1x / tile, a1z / tile, a2x / tile, a2z / tile, b2x / tile, b2z / tile, a1x / tile, a1z / tile, b2x / tile, b2z / tile, b1x / tile, b1z / tile];
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([a1x, ya + da, a1z, a2x, ya - da, a2z, b2x, yb - db, b2z, a1x, ya + da, a1z, b2x, yb - db, b2z, b1x, yb + db, b1z], 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.computeVertexNormals();
-    // Vänd så att normalen pekar upp
-    if (g.attributes.normal.getY(0) < 0) {
-      const p = g.attributes.position.array, u = g.attributes.uv.array;
-      for (const t of [0, 3]) {
-        for (let k = 0; k < 3; k++) { const s = p[(t + 1) * 3 + k]; p[(t + 1) * 3 + k] = p[(t + 2) * 3 + k]; p[(t + 2) * 3 + k] = s; }
-        for (let k = 0; k < 2; k++) { const s = u[(t + 1) * 2 + k]; u[(t + 1) * 2 + k] = u[(t + 2) * 2 + k]; u[(t + 2) * 2 + k] = s; }
+    // Där doseringen vrider vägen delas rutan på bredden, annars viker den sig och marken under sticker upp
+    const strips = Math.abs(db - da) > 0.008 ? 5 : 1;
+    for (let q = 0; q < strips; q++) {
+      const u0 = q / strips, u1 = (q + 1) / strips, s0 = 1 - 2 * u0, s1 = 1 - 2 * u1;
+      const [a1x, a1z] = L(a, na, s0), [a2x, a2z] = L(a, na, s1), [b1x, b1z] = L(b, nb, s0), [b2x, b2z] = L(b, nb, s1);
+      let uv;
+      const tile = { asphalt: 1, concrete: 1.5, pavers: 1.26, plywood: 2.4, dirt: 3, dirtDark: 3 }[kind];
+      if (kind === 'plywood' || kind === 'concrete' || kind === 'dirt' || kind === 'dirtDark') {
+        // Längs banan (skivor och plattor följer vägen)
+        const va = dist[i] / tile, vb = (dist[j] || track.length) / tile, w = (h * 2) / tile;
+        uv = [w * u0, va, w * u1, va, w * u1, vb, w * u0, va, w * u1, vb, w * u0, vb];
+      } else {
+        uv = [a1x / tile, a1z / tile, a2x / tile, a2z / tile, b2x / tile, b2z / tile, a1x / tile, a1z / tile, b2x / tile, b2z / tile, b1x / tile, b1z / tile];
       }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([a1x, ya + da * s0, a1z, a2x, ya + da * s1, a2z, b2x, yb + db * s1, b2z, a1x, ya + da * s0, a1z, b2x, yb + db * s1, b2z, b1x, yb + db * s0, b1z], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
+      // Vänd så att normalen pekar upp
+      if (g.attributes.normal.getY(0) < 0) {
+        const p = g.attributes.position.array, u = g.attributes.uv.array;
+        for (const t of [0, 3]) {
+          for (let k = 0; k < 3; k++) { const s = p[(t + 1) * 3 + k]; p[(t + 1) * 3 + k] = p[(t + 2) * 3 + k]; p[(t + 2) * 3 + k] = s; }
+          for (let k = 0; k < 2; k++) { const s = u[(t + 1) * 2 + k]; u[(t + 1) * 2 + k] = u[(t + 2) * 2 + k]; u[(t + 2) * 2 + k] = s; }
+        }
+        g.computeVertexNormals();
+      }
+      (lists[kind] ||= []).push(g);
     }
-    (lists[kind] ||= []).push(g);
   }
   if (!B) return;
   const tint = { concrete: [0.9, 0.89, 0.87], dirt: [1, 1, 1], dirtDark: [0.34, 0.3, 0.26] };
@@ -376,6 +381,12 @@ export function addTrackSurfaces(B, track, kindAt) {
     B.add(key, mergeGeometries(list), tint[kind] ?? [1, 1, 1]);
   }
 }
+
+// Målningens höjd över vägen. Där doseringen börjar är vägens rutor vridna och når högre än sina hörn.
+const paintLift = (track, i) => {
+  const { N, roadHalf } = track, a = (i + N) % N, b = (i + 1 + N) % N;
+  return 0.02 + Math.abs(bankY(track, b, roadHalf) - bankY(track, a, roadHalf)) * 0.6;
+};
 
 // Mittlinje (streckad gul), övergångsställen och brunnslock
 export function addTrackPaint(B, track, { centre, crosswalks = [], manholes = [] }) {
@@ -394,7 +405,7 @@ export function addTrackPaint(B, track, { centre, crosswalks = [], manholes = []
     const p = g.attributes.position, dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
     for (let k = 0; k < p.count; k++) {
       const t = Math.max(0, Math.min(1, ((p.getX(k) - a.x) * dx + (p.getZ(k) - a.z) * dz) / L2));
-      p.setY(k, a.y + (b.y - a.y) * t + 0.02);
+      p.setY(k, a.y + (b.y - a.y) * t + paintLift(track, i));
     }
     B.add('paint', g, yellow);
   }
@@ -404,16 +415,20 @@ export function addTrackPaint(B, track, { centre, crosswalks = [], manholes = []
   for (const idx of crosswalks) for (let k = -3; k <= 3; k++) for (let i = idx - bars; i < idx + bars; i++) {
     const [a1, a2, b2, b1] = [[i, 0.2], [i, -0.2], [i + 1, -0.2], [i + 1, 0.2]].map(([j, w]) => track.poseAt((j + track.N) % track.N, k * 0.58 + w));
     const g = groundQuad(a1.x, a1.z, a2.x, a2.z, b2.x, b2.z, b1.x, b1.z, 0), q = g.attributes.position;
-    // Där doseringen börjar är vägens rutor vridna och når högre än sina hörn
-    const j = (i + 1 + track.N) % track.N, twist = Math.abs(bankY(track, j, track.roadHalf) - bankY(track, (i + track.N) % track.N, track.roadHalf)) * 0.6;
-    [a1, a2, b2, a1, b2, b1].forEach((c, v) => q.setY(v, c.y + 0.02 + twist));
+    [a1, a2, b2, a1, b2, b1].forEach((c, v) => q.setY(v, c.y + paintLift(track, i)));
     B.add('paint', g, white);
   }
   for (const [idx, lat] of manholes) {
-    const p = track.poseAt(idx, lat);
-    const g = new THREE.CircleGeometry(0.32, 18).rotateX(-Math.PI / 2).translate(p.x, p.y + 0.018, p.z);
-    B.add('metal', g, hex(0x3c3a36));
-    for (let k = -2; k <= 2; k++) B.add('metal', box(0.5 - Math.abs(k) * 0.08, 0.004, 0.025, p.x, p.y + 0.022, p.z + k * 0.1), hex(0x2a2826));
+    const p = track.poseAt(idx, lat), n = normals[idx], c = pts[(idx + 1) % track.N], o = pts[idx];
+    const climb = (c.y - o.y) / Math.hypot(c.x - o.x, c.z - o.z), t = track.tangents[idx];
+    // Locket ligger i vägens lutning
+    const lay = (g) => {
+      const q = g.attributes.position;
+      for (let v = 0; v < q.count; v++) { const x = q.getX(v), z = q.getZ(v); q.setY(v, q.getY(v) + bankY(track, idx, x * n.x + z * n.z) + (x * t.x + z * t.z) * climb); }
+      return g.translate(p.x, p.y, p.z);
+    };
+    B.add('metal', lay(new THREE.CircleGeometry(0.32, 18).rotateX(-Math.PI / 2).translate(0, 0.032, 0)), hex(0x3c3a36));
+    for (let k = -2; k <= 2; k++) B.add('metal', lay(box(0.5 - Math.abs(k) * 0.08, 0.004, 0.025, 0, 0.035, k * 0.1)), hex(0x2a2826));
   }
 }
 
@@ -444,7 +459,7 @@ export function addTrackSidewalks(B, track, ok) {
       const va = dist[i] / 1.5, vb = (dist[j] || track.length) / 1.5;
       const P = (pt, nn, off) => [pt.x + nn.x * off * s, pt.z + nn.z * off * s];
       const [ax, az] = P(p, n, a0), [bx, bz] = P(p, n, a1), [cx, cz] = P(q, m, a1), [dx, dz] = P(q, m, a0);
-      const g = groundQuad(ax, az, bx, bz, cx, cz, dx, dz, 0.016, [0, va, 1, va, 1, vb, 0, va, 1, vb, 0, vb]);
+      const g = groundQuad(ax, az, bx, bz, cx, cz, dx, dz, 0.032, [0, va, 1, va, 1, vb, 0, va, 1, vb, 0, vb]);
       if (s > 0) { // vänd lindningen så att normalen pekar upp
         const pos = g.attributes.position.array, uv = g.attributes.uv.array;
         for (const t of [0, 3]) {
