@@ -17,7 +17,7 @@ export const ROOMS = [
   { id: 'lykt', x0: -23, x1: 7, z0: 11, z1: 17, H: 7.4, wall: ['render', 0xb8763a], floor: ['slab', 0x8a8c94], ceil: null, amb: blue, lamps: [wl(-16, 17, 0, -1), wl(-9.5, 11, 0, 1), wl(-3, 17, 0, -1), wl(3, 11, 0, 1)] },
   { id: 'torg', x0: 7, x1: 23, z0: 3, z1: 17, H: 7.4, wall: ['render', 0xa8523c], floor: ['slab', 0x9a948c], ceil: null, amb: [0.42, 0.46, 0.68], lamps: [wl(11, 17, 0, -1), wl(18, 17, 0, -1), wl(23, 10, -1, 0), wl(7, 7.6, 1, 0), { x: 13.2, y: 3, z: 8.2, col: warm, r: 3.4 }, wl(12, 3, 0, 1)] },
   { id: 'smal', x0: 13, x1: 23, z0: -7, z1: 3, H: 7.4, wall: ['render', 0x8a5a6a], floor: ['slab', 0x7c808a], ceil: null, amb: [0.32, 0.38, 0.62], lamps: [wl(23, -1, -1, 0), wl(13, -4.2, 1, 0)] },
-  { id: 'valv', x0: 4, x1: 23, z0: -17, z1: -7, H: 3.0, wall: ['brick', 0x9a5a40], floor: ['slab', 0x70645a], ceil: ['brick', 0x8a5038], trim: null, amb: [0.24, 0.2, 0.2], lamps: [17, 13, 9, 5.6].map((x) => ({ x, y: 2.3, z: NZ, col: [2.4, 1.2, 0.42], r: 2.2 })).concat([{ x: WX * -1, y: 2.3, z: -9, col: [2.4, 1.2, 0.42], r: 2.2 }]) },
+  { id: 'valv', x0: 4, x1: 23, z0: -17, z1: -7, H: 3.0, wall: ['brick', 0x9a5a40], floor: ['slab', 0x70645a], ceil: ['brick', 0x8a5038], trim: null, amb: [0.24, 0.2, 0.2], lamps: [17, 13, 9, 5.6].map((x) => ({ x, y: 2.3, z: NZ, col: [2.4, 1.45, 0.7], r: 2.2 })).concat([{ x: WX * -1, y: 2.3, z: -9, col: [2.4, 1.45, 0.7], r: 2.2 }]) },
   { id: 'bakgard', x0: -8, x1: 4, z0: -17, z1: -5, H: 7.4, wall: ['plankwall', 0x7a5a48], dado: ['brick', 0x8a4a38, 1.6], trim: null, floor: ['slab', 0x7a7c70], ceil: null, amb: [0.38, 0.46, 0.62], lamps: [wl(-2, -17, 0, 1), wl(-5, -5, 0, -1), wl(4, -8, -1, 0)] },
   { id: 'bagare', x0: -23, x1: -8, z0: -17, z1: -5, H: 7.4, wall: ['render', 0xd0a050], floor: ['slab', 0xa89880], ceil: null, amb: [0.42, 0.42, 0.56], lamps: [{ x: -12.6, y: 1.0, z: -5.7, col: oven, r: 3.4 }, wl(-16, -17, 0, 1), wl(-23, -11, 1, 0), wl(-9.6, -17, 0, 1)] },
   { id: 'trapp', x0: -23, x1: -13, z0: -5, z1: 11, H: 7.4, wall: ['render', 0x5a7a80], floor: ['slab', 0x868a90], ceil: null, amb: blue, lamps: [wl(-23, -1.5, 1, 0), wl(-13, 2.5, -1, 0), wl(-23, 6.5, 1, 0)] },
@@ -32,7 +32,7 @@ export const granden = {
   sky: 0x2a3a6a, fog: { near: 40, far: 180, color: 0x4a5078 },
   skyDome: { top: 0x1c2c60, horizon: 0xc88a7a, cloud: 0x8a6a80, cloudShade: 0x3a3a64, coverage: 0.4 },
   lighting: { sun: { color: 0x9ab0ff, intensity: 0.9, offset: [-7, 15, 6] }, hemi: { sky: 0xe4e8ff, ground: 0x9a8a80, intensity: 1.15 }, exposure: 1.05, envIntensity: 0.3, shadow: { at: [0, 0], range: 30, size: 3072 } },
-  look: { ao: 0, contrast: 1.12, saturation: 1.08, bloom: 0.5, vignette: 0.26, sharpen: 0.1 },
+  look: { ao: 0, contrast: 1.12, saturation: 0.94, bloom: 0.5, vignette: 0.24, sharpen: 0.1 },
   floor: { size: 60 }, trackTheme: { covered: true, ownEdges: true, road: '#5a5a60', lineLift: 0.014 },
   track: {
     scale: 1, roadHalf: 1.65, spacing: 0.6, checkpoints: 14, lineMargin: 0.55, freeRoam: true, checkpointHalf: 2.4, barrierHeight: 0.13, barrierThick: 0.08,

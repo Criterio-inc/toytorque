@@ -66,7 +66,7 @@ function portal(C, F, d, w) {
   for (const q of [-1, 1]) { // spröjsad båge i svicklorna
     const z = q * 0.17; F.box('lacquer', d.w + 0.4, 0.14, 0.05, 0, d.h - 0.02, z, c);
     for (const s of [-1, 1]) { F.add('lacquer', new THREE.TorusGeometry(0.55, 0.025, 6, 14, PI / 2).rotateZ(s > 0 ? 0 : PI / 2).translate(s * (R - 0.55), d.h - 0.62, z), c); F.add('lacquer', new THREE.TorusGeometry(0.2, 0.018, 6, 18).translate(s * (R - 0.24), d.h - 0.3, z), c); }
-    const key = I.PORTAL[q > 0 ? w.neg?.id : w.pos?.id]; // skylten visar rummet man kör in i
+    const key = I.PORTAL[(q > 0) !== (w.along === 'z') ? w.neg?.id : w.pos?.id]; // skylten visar rummet man kör in i
     if (key) { F.box('wood', 1.9, 0.56, 0.04, 0, d.h + 0.36, z + q * 0.02, rgb(0x2a2018)); F.add('sign', I.SIGNS.plane(key, 1.8, 0.48).rotateY(q > 0 ? 0 : PI).translate(0, d.h + 0.36, z + q * 0.045), [1, 1, 1]); }
   }
 }
