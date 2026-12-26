@@ -35,11 +35,11 @@ export function streaks(S, seed, cells, nodes = 8) {
 
 // ---------------------------------------------------------------------------
 // Gemensamt material. tri: kartan läggs i världens koordinater från den sida ytan vetter åt.
-// turn: vriden 45 grader (parketten). color och rough är GLSL; t är kartan, gN ytlutningen
+// turn: vriden 45 grader (parketten). swap: ett kvarts varv (stående panel i stället för liggande). color och rough är GLSL; t är kartan, gN ytlutningen
 // med grovheten i a, big och mid storskaligt brus, at läget i meter. head: egna GLSL-funktioner,
 // emit: ljus som ytan speglar utöver omgivningskartan (lamporna i ett blankt golv).
 // ---------------------------------------------------------------------------
-export function surface(key, maps, { metres = 1, tri = true, turn = false, relief = 1, color = 'c *= 2.0;', rough = 'roughness * (0.4 + gN.a * 1.2)', offset = 0, vertexColors = true, head = '', emit = '', ...props } = {}) {
+export function surface(key, maps, { metres = 1, tri = true, turn = false, swap = false, relief = 1, color = 'c *= 2.0;', rough = 'roughness * (0.4 + gN.a * 1.2)', offset = 0, vertexColors = true, head = '', emit = '', ...props } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors, ...props });
   if (offset) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset });
   m.onBeforeCompile = (s) => {
@@ -57,6 +57,7 @@ export function surface(key, maps, { metres = 1, tri = true, turn = false, relie
           { vec3 q0 = dFdx(vW), q1 = dFdy(vW); vec2 s0 = dFdx(vS), s1 = dFdy(vS); float det = s0.x * s1.y - s0.y * s1.x, sg = det < 0.0 ? -1.0 : 1.0;
             gT = normalize((q0 * s1.y - q1 * s0.y) * sg + 1e-9); gB = normalize((q1 * s0.x - q0 * s1.x) * sg + 1e-9); }`}
           ${turn ? 'at = vec2(at.x + at.y, at.y - at.x) * 0.70711; { vec3 a = gT; gT = (a + gB) * 0.70711; gB = (gB - a) * 0.70711; }' : ''}
+          ${swap ? 'at = at.yx; { vec3 a = gT; gT = gB; gB = a; }' : ''}
           vec4 t = texture2D(tCol, at / ${metres.toFixed(3)}); gN = texture2D(tNor, at / ${metres.toFixed(3)}); gN.xy = gN.xy * 2.0 - 1.0;
           vec4 big = texture2D(tPatch, vW.xz / 7.3 + vW.y * 0.23), mid = texture2D(tPatch, vW.zx / 1.27 + vW.y * 0.61 + 0.37);
           gM = mid; vec3 c = t.rgb;

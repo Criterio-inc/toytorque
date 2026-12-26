@@ -78,6 +78,8 @@ export const SITE = {
   slab: () => cached('m_slab', () => surface('stenplatta', slabMaps(2), { metres: 1.6, relief: 0.7, roughness: 0.7, rough: 'gN.a + 0.2', color: dirt })),
   plank: () => cached('m_plank', () => surface('plank', plankMaps(), { metres: 1.12, tri: false, relief: 0.9, roughness: 0.8, offset: -2, color: dirt })),
   plankwall: () => cached('m_plankw', () => surface('plankvagg', plankMaps(), { metres: 1.12, tri: false, relief: 0.9, roughness: 0.85, color: dirt + foot })),
+  planklong: () => cached('m_plankl', () => surface('planklangs', plankMaps(), { metres: 1.12, tri: false, swap: true, relief: 0.9, roughness: 0.8, offset: -2, color: dirt })), // bräderna ligger längs vägen
+  boards: () => cached('m_boards', () => surface('lockpanel', plankMaps(), { metres: 1.12, tri: false, swap: true, relief: 1.0, roughness: 0.88, side: THREE.DoubleSide, color: dirt + ' c = mix(c, vec3(0.3, 0.27, 0.23) * (0.6 + t.g), smoothstep(0.62, 0.95, mid.b * 0.6 + t.a * 0.5) * 0.5);' })), // stående målad panel, sliten till trä
   plate: () => cached('m_plate', () => surface('durk', plateMaps(), { metres: 0.24, relief: 0.8, roughness: 0.45, metalness: 0.75, offset: -2, color: 'c *= 1.7; c *= 0.8 + mid.g * 0.4;' })),
   // Korrugerad plåt: vågen räknas i skuggaren, 8 cm mellan topparna, stående
   corrugated: () => cached('m_corr', () => surface('korrugerad', plasterMaps(), { metres: 0.7, relief: 0.3, roughness: 0.5, metalness: 0.35, color: dirt + foot + ' { float a = at.x * 78.54; gN.x += cos(a) * 0.9; c *= 0.86 + 0.16 * sin(a); }' })),

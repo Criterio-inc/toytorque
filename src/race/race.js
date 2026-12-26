@@ -150,7 +150,11 @@ export class Race {
     const laps = r.started ? r.lap - 1 : -1;
     const target = laps * L + (r.nextCp === 0 ? L : T.dist[cp.index]);
     let d = T.dist[index] - T.dist[cp.index];
-    d = ((d + L / 2) % L + L) % L - L / 2;
+    // En lång genväg kan lämna mer än ett halvt varv mellan två checkpoints. Då måste
+    // fönstret bakåt räcka hela vägen till förra checkpointen, annars ser bilen ut att backa.
+    const before = T.checkpoints[(r.nextCp - 1 + T.checkpoints.length) % T.checkpoints.length];
+    const back = Math.max(L / 2, Math.min(L * 0.9, ((T.dist[cp.index] - T.dist[before.index] + L) % L) + 8));
+    d = ((d + back) % L + L) % L - back;
     return target + d;
   }
 

@@ -6,6 +6,7 @@ import { saluhallen } from './level/saluhallen.js';
 import { ormen } from './level/ormen.js';
 import { granden } from './level/granden.js';
 import { verkstaden } from './level/verkstaden.js';
+import { varvet } from './level/varvet.js';
 import { lagret } from './level/lagret.js';
 import { spokstaden } from './level/spokstaden.js';
 import { kryssaren } from './level/kryssaren.js';
@@ -46,7 +47,7 @@ try {
   throw err;
 }
 
-const LEVELS = [lagret, kitchen, vaningen, saluhallen, ormen, granden, verkstaden, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const LEVELS = [lagret, kitchen, vaningen, saluhallen, ormen, granden, verkstaden, varvet, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 const params = new URLSearchParams(location.search);
 const carId = CARS[params.get('car')] ? params.get('car') : 'rasket';
 // Provbanan för höjdmotorn finns bara i dev-läge (?level=provbana)
