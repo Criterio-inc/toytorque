@@ -31,7 +31,7 @@ export const CUP_REWARDS = {
 // datorföraren gånger 1,05, avrundat uppåt till halv sekund.
 export const CHALLENGE = {
   vaningen: 17.0, saluhallen: 14.5, ormen: 31.5, granden: 17.0, verkstaden: 15.0, varvet: 13.5, lagret: 17.0, spokstaden: 15.5, kryssaren: 16.5, tradgarden: 20.5,
-  leksaksaffaren: 16.5, museet: 17.0, kvarteret: 29.0,
+  leksaksaffaren: 16.5, museet: 17.0, kvarteret: 18.5,
 };
 
 // Banor som vilar tills de är ombyggda i samma stil som de andra. De syns varken i

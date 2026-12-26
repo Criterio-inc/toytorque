@@ -250,7 +250,7 @@ export class Game {
 
     // Samma bana som redan står byggd (Kör igen, eller loppet startar på banan som visas
     // bakom banvalet): miljön står kvar och bara fysiken byggs om. Det tar en tredjedel av
-    // tiden på Kvarteret och nästan ingen tid alls inomhus. Lösa föremål får sina nya
+    // tiden på de stora utebanorna och nästan ingen tid alls inomhus. Lösa föremål får sina nya
     // kroppar; stämmer inte antalet byggs allt om som vanligt.
     let reused = false;
     if (this.levelGroup && this.level && this._builtDef === this.levelDef && this._builtKey === key) {

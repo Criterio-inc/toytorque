@@ -1,17 +1,14 @@
 import * as THREE from 'three';
 import { rng, artCache, canvas, valueNoise, dataTex, reliefTex } from './artKit.js';
-import { patchMap, soilMaps, SOIL } from './mudArt.js';
-import { groundMaterial } from './gardenGround.js';
+import { patchMap } from './mudArt.js';
 
 const cached = artCache();
 
 // ---------------------------------------------------------------------------
-// Gatans ytor i närbild: asfalt med synlig ballast, sprickor och lagningar,
-// betongplattor med smutsiga fogar, marksten och uppgrävd jord. Ur bilens
+// Asfalten i närbild: synlig ballast, sprickor, tjärfogar och lagningar. Ur bilens
 // ögonhöjd syns varje sten i asfalten, så kornen har verklig storlek.
 // ---------------------------------------------------------------------------
 
-const ASPHALT = 0.7, WEAR = 6.5; // meter per upprepning: ballasten, sprickorna
 const clamp = (v) => Math.max(0, Math.min(255, v));
 
 // Packade stenar i ett bindemedel. Den högsta stenen vinner, och topparna är nötta plana.
@@ -36,7 +33,7 @@ function packed(S, seed, n, { rad, pal, base, top }) {
 }
 
 // Ballast 3 till 11 mm: grå granit, någon ljus kvarts och någon rödaktig sten i mörk bitumen
-const asphaltMaps = () => cached('asphaltMaps', () => {
+export const asphaltMaps = () => cached('asphaltMaps', () => {
   const S = 1024, { H, id, col } = packed(S, 611, 34000, {
     rad: (r) => 1.8 + Math.pow(r(), 3) * 5, top: 0.4, base: [0.105, 0.104, 0.104],
     pal: [[0.165, 0.164, 0.163], [0.14, 0.14, 0.143], [0.19, 0.187, 0.182], [0.125, 0.125, 0.128], [0.225, 0.22, 0.21], [0.155, 0.155, 0.16], [0.17, 0.152, 0.138]],
@@ -45,7 +42,7 @@ const asphaltMaps = () => cached('asphaltMaps', () => {
 });
 
 // Slitaget i stor skala: R sprickor, G tjärade fogar, B oljefläckar, A lagningar
-const wearMap = () => cached('wearMap', () => {
+export const wearMap = () => cached('wearMap', () => {
   const S = 1024, r = rng(621), out = new Uint8Array(S * S * 4);
   const layer = (ch, paint) => {
     const [c, x] = canvas(S); x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round';
@@ -62,35 +59,6 @@ const wearMap = () => cached('wearMap', () => {
 });
 
 const decal = (m, f) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
-
-export const asphaltMaterial = () => cached('asphalt', () => decal(groundMaterial('asphalt', asphaltMaps(), ASPHALT, {
-  uniforms: { tWear: wearMap },
-  color: `
-    vec4 wear = texture2D(tWear, vW.xz / ${WEAR.toFixed(1)} + (mid.rg - 0.5) * 0.012);
-    float patched = smoothstep(0.4, 0.6, wear.a), rim = patched * (1.0 - patched) * 4.0;
-    // Solblekt och dammigt där ingen kör, mörkare där bruset säger att det är nyare
-    c *= mix(vec3(0.86, 0.88, 0.93), vec3(1.3, 1.25, 1.15), smoothstep(0.3, 0.72, big.r * 0.6 + mid.g * 0.4)) * (0.86 + big.b * 0.28);
-    c = mix(c, c * 0.62 + vec3(0.006), patched);
-    c = mix(c, vec3(0.19, 0.17, 0.14), smoothstep(0.55, 0.85, mid.b * 0.5 + big.g * 0.5) * smoothstep(0.5, 0.15, t.a) * 0.55); // sand i groparna
-    c *= 1.0 - wear.b * 0.55;
-    c = mix(c, vec3(0.014), max(wear.r, rim * 0.6) * 0.85);
-    c = mix(c, vec3(0.03, 0.03, 0.032), wear.g * 0.85);
-    gPool = wear.g * 0.8; gWet = wear.b;`,
-  rough: 'roughness / 0.9 * mix(mix(gN.a, 0.5, gWet * 0.6), 0.74, gPool)', relief: 0.72,
-}), -4));
-
-// Uppgrävd jord: lera, småsten och torra kokor. Branta sidor får texturen från sidan, annars dras den ut.
-const soil = (key, tile, extra) => groundMaterial(key, soilMaps(), tile, {
-  steep: true, vertexColors: true, relief: 1.1, rough: 'mix(gN.a, 0.6, gWet)', tint: 0.3,
-  color: `
-    gWet = smoothstep(0.52, 0.78, big.r * 0.6 + mid.g * 0.4);
-    c = c * vec3(1.42, 1.3, 1.16) * (0.78 + big.g * 0.5) + 0.012;
-    c = mix(c, c * vec3(0.5, 0.47, 0.44), gWet * 0.8);
-    c = mix(c, c * vec3(1.25, 1.1, 0.9), smoothstep(0.5, 0.8, mid.b));
-    c = mix(vec3(dot(c, vec3(0.33, 0.5, 0.17))), c, 0.6) * 1.2;${extra}`, // avmättad i slutet: matjord, inte rödlera
-});
-export const dirtMaterial = () => cached('dirt', () => decal(soil('dirt', SOIL, ''), -4));
-export const earthMaterial = () => cached('earth', () => soil('earth', SOIL * 1.15, ''));
 
 // --- Betong och marksten ------------------------------------------------------------------
 // Dessa följer sina egna UV (plattorna ligger längs gatan). Smuts, fukt och fläckar
@@ -125,13 +93,6 @@ const concreteMaps = () => cached('concreteMaps', () => {
   }
   return [dataTex(col, S, S), reliefTex(H, S, S, 3)];
 });
-export const concreteMaterial = () => cached('concrete', () => weathered('concrete', ...concreteMaps(), {
-  f: -5, color: `
-    c *= 0.82 + big.g * 0.4;
-    c = mix(c, c * vec3(0.55, 0.51, 0.44), smoothstep(0.55, 0.85, mid.r * 0.55 + big.b * 0.45) * 0.75); // gammal smuts
-    c = mix(c, vec3(0.05, 0.062, 0.018), smoothstep(0.35, 0.7, big.r * 0.5 + mid.b * 0.5) * smoothstep(0.1, 0.6, deep) * 0.9); // mossa i fogen
-    c *= 1.0 - smoothstep(0.03, 0.0, abs(mid.a - 0.5)) * smoothstep(0.62, 0.7, id) * 0.45; // spricka i vissa plattor`,
-}));
 
 // Marksten 21 × 10,5 cm i halvförband, åtta rader på 1,26 m
 const paverMaps = () => cached('paverMaps', () => {
@@ -144,8 +105,3 @@ const paverMaps = () => cached('paverMaps', () => {
   }
   return [dataTex(col, S, S), reliefTex(H, S, S, 3)];
 });
-export const paverMaterial = () => cached('pavers', () => weathered('pavers', ...paverMaps(), {
-  f: -4, vertexColors: false, tone: 0, color: `
-    c *= 0.8 + big.g * 0.45;
-    c = mix(c, vec3(0.05, 0.066, 0.018), smoothstep(0.3, 0.65, big.r * 0.5 + mid.b * 0.5) * smoothstep(0.1, 0.7, deep) * 0.9);`,
-}));

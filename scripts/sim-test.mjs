@@ -684,12 +684,11 @@ if (!only || only === 'genvag') {
     return { done: race.state === 'finished', time: race.time, took, resets, cps: T.checkpoints.length };
   };
   // Tre förare med lite olika skicklighet och medianen av deras tider. En enda körning slog
-  // om av minsta ändring i bandatan (garagegenvägen på Kvarteret har tre sekunders marginal
-  // nerför en brant backe), och ett test som slår om av slumpen litar ingen på.
+  // om av minsta ändring i bandatan, och ett test som slår om av slumpen litar ingen på.
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [tradgarden, ['hålet i häcken']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']], [spokstaden, ['bankvalvet']]]) {
+  for (const [level, names] of [[kvarteret, ['dagvattenröret']], [tradgarden, ['hålet i häcken']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']], [spokstaden, ['bankvalvet']]]) {
     if (only && onlyTrack && level.id !== onlyTrack) continue;
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
@@ -833,7 +832,7 @@ if (!only || only === 'dosering') {
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
   // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
   // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
-  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren', 'spokstaden', 'lagret', 'tradgarden'];
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren', 'spokstaden', 'lagret', 'tradgarden', 'kvarteret'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;
@@ -1067,7 +1066,7 @@ if (!only || only === 'korhjalp') {
 }
 
 // 11h. Sidovägar som bara spelaren tar:
-// under pallställen på Lagret och avloppsröret på Kvarteret (kör: npm test sidovagar)
+// under pallställen på Lagret och dagvattenröret på Kvarteret (kör: npm test sidovagar)
 if (!only || only === 'sidovagar') {
   const { helpControls } = await import('../src/vehicle/driveHelp.js');
   const setup = (level, pose) => {
@@ -1105,12 +1104,12 @@ if (!only || only === 'sidovagar') {
       `${w}/${wps.length} punkter efter ${t.toFixed(1)} s, under ${under.size} av 2 ställ, slut vid ${c.car.position.x.toFixed(1)},${c.car.position.z.toFixed(1)}`);
   }
 
-  // Kvarteret: rakt genom avloppsröret på byggplatsen utan att fastna
+  // Kvarteret: rakt genom dagvattenröret på ödetomten utan att fastna
   {
-    const c = setup(kvarteret, { x: -2.8, z: -43.85, heading: Math.PI / 2 });
+    const c = setup(kvarteret, { x: 5.4, z: 4.8, heading: -Math.PI / 2 });
     let maxY = 0, off = 0;
-    for (let t = 0; t < 3 && c.car.position.x < 3; t += STEP) { c.step({ throttle: 1, steer: 0 }, 0); maxY = Math.max(maxY, c.car.position.y); off = Math.max(off, Math.abs(c.car.position.z + 43.85)); }
-    check('Kvarteret: avloppsröret', c.car.position.x >= 3 && maxY < 0.3 && off < 0.6,
+    for (let t = 0; t < 3 && c.car.position.x > -2.4; t += STEP) { c.step({ throttle: 1, steer: 0 }, 0); maxY = Math.max(maxY, c.car.position.y); off = Math.max(off, Math.abs(c.car.position.z - 4.8)); }
+    check('Kvarteret: dagvattenröret', c.car.position.x <= -2.4 && maxY < 0.3 && off < 0.6,
       `ut på andra sidan vid x ${c.car.position.x.toFixed(1)}, högst ${maxY.toFixed(2)} m, som mest ${off.toFixed(2)} m från rörets mitt`);
   }
 }

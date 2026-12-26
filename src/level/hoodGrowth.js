@@ -3,15 +3,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { rng, artCache, canvas, toTex, paintNoise } from './artKit.js';
 import { limb, trunkGeo } from './foliage.js';
 import { patches, leafCardMaterial } from './plants.js';
-import { growBeds, growLawn } from './gardenGrowth.js';
-import { addHedges } from './gardenArt.js';
 
 const cached = artCache();
 
 // ---------------------------------------------------------------------------
-// Det som växer i ett villakvarter: lövträd med riktiga kvistar, häckar,
-// rabatter och klippta gräsmattor. HoodBatch samlar in var allt står, och här
-// ritas det som instanser så att bara det som syns kostar något.
+// Lövträd med riktiga kvistar. De ritas som instanser så att bara det som syns
+// kostar något.
 // ---------------------------------------------------------------------------
 
 // --- Lövträd ------------------------------------------------------------------------
@@ -94,52 +91,4 @@ export function growTrees(scene, trees) {
   return live;
 }
 
-// Allt som samlats i en HoodBatch: träd, häckar, buskar och blommor
-export function growPlanted(scene, { trees, hedges, bushes, flowers }) {
-  return [...growTrees(scene, trees), ...addHedges(scene, null, null, hedges), ...growBeds(scene, { bushes, ferns: [], flowers })];
-}
-
 // --- Gräsmattorna ---------------------------------------------------------------------
-// Var gräset får växa läses av ur det som redan är ritat: allt hårdgjort och alla
-// husgrunder ritas in i ett rutnät. Då behöver ingen regel om uppfarter, trottoarer
-// eller staket skrivas två gånger.
-const HARD = ['asphalt', 'concrete', 'pavers', 'plywood', 'dirt', 'sand', 'brick', 'rubber'];
-const EDGE = ['brick', 'wood', 'trim', 'metal', 'plastic']; // här når klipparen inte ända fram
-const CELL = 0.1;
-
-function groundMask(B, half, ground) {
-  const n = Math.ceil(half * 2 / CELL), mask = new Uint8Array(n * n);
-  const fill = (keys, v, low) => { for (const key of keys) for (const g of B.lists.get(key) ?? []) {
-    const P = g.attributes.position.array;
-    for (let t = 0; t < P.length; t += 9) {
-      const ax = P[t], az = P[t + 2], bx = P[t + 3], bz = P[t + 5], cx = P[t + 6], cz = P[t + 8], lo = Math.min(P[t + 1], P[t + 4], P[t + 7]);
-      if (low > 9 && Math.max(P[t + 1], P[t + 4], P[t + 7]) < ground(ax, az)) continue; // kullens fot ligger under gräset
-      if (Math.max(Math.abs(ax), Math.abs(az)) > half || lo - ground((ax + bx + cx) / 3, (az + bz + cz) / 3) > low) continue;
-      const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az), pad = v === 2 ? 0.14 : 0;
-      const x0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - pad + half) / CELL)), x1 = Math.min(n - 1, Math.floor((Math.max(ax, bx, cx) + pad + half) / CELL)), z0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - pad + half) / CELL)), z1 = Math.min(n - 1, Math.floor((Math.max(az, bz, cz) + pad + half) / CELL));
-      if (v === 2) { if ((x1 - x0) * (z1 - z0) < 900) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) mask[z * n + x] ||= 2; continue; }
-      if (Math.abs(D) < 1e-6) continue;
-      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-        const px = (x + 0.5) * CELL - half - ax, pz = (z + 0.5) * CELL - half - az, u = (px * (cz - az) - (cx - ax) * pz) / D, w = ((bx - ax) * pz - px * (bz - az)) / D;
-        if (u >= 0 && w >= 0 && u + w <= 1) mask[z * n + x] = 1;
-      }
-    }
-  } };
-  fill(EDGE, 2, 0.35); fill(HARD, 1, 0.6); fill(['earth'], 1, 99);
-  return (x, z) => mask[Math.floor((z + half) / CELL) * n + Math.floor((x + half) / CELL)];
-}
-
-// islands: runda gräsytor ovanpå marken, [{x, z, r, y}]
-export function growHoodLawn(scene, B, { size, tracks, ground, islands = [], reach = 17 }) {
-  const half = size / 2, at = groundMask(B, half, ground), M = Math.ceil(half) * 2, dist = new Float32Array(M * M);
-  const exact = (x, z) => { let d = Infinity; for (const t of tracks) d = Math.min(d, Math.sqrt(t.nearest(x, z).d2) - t.roadHalf); return d; };
-  for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) dist[a * M + b] = exact(b - M / 2 + 0.5, a - M / 2 + 0.5);
-  // Interpolerat avstånd räcker: bara gräsets täthet beror på det, kanterna kommer ur masken
-  const roadDist = (x, z) => {
-    const u = Math.max(0, Math.min(M - 1.001, x + M / 2 - 0.5)), w = Math.max(0, Math.min(M - 1.001, z + M / 2 - 0.5)), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, o = j * M + i;
-    const d = (dist[o] * (1 - a) + dist[o + 1] * a) * (1 - b) + (dist[o + M] * (1 - a) + dist[o + M + 1] * a) * b;
-    return d > reach ? Infinity : Math.max(d, 0.25);
-  };
-  const isle = (x, z) => islands.find((I) => (x - I.x) ** 2 + (z - I.z) ** 2 < I.r ** 2);
-  return growLawn(scene, { size, roadHalf: 0, thick: [[2.2, 1], [5, 0.75], [9, 0.42], [Infinity, 0.2]], tint: [1.45, 1.3, 1.3], ground: (x, z) => isle(x, z)?.y ?? ground(x, z), roadDist, reach, clip: (x, z) => { const m = at(x, z); return m === 1 ? -1 : m === 2 ? 0.7 : 0; } });
-}

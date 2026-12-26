@@ -176,7 +176,7 @@ export function sideGeometry(data) {
 }
 
 // Vallsegment var tredje punkt, utom i glapp och öppningar. Exporteras så att
-// nivåer som flyttar vallar (hoodArt) räknar exakt som banmotorn.
+// nivåer som flyttar vallar räknar exakt som banmotorn.
 export function barrierSegments(data) {
   const { N, isGap, isOpen } = data;
   const out = [];

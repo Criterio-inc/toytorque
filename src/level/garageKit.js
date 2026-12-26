@@ -22,7 +22,7 @@ export function tyre(add, x, y, z, { R = 0.32, w = 0.2, axis = 'y', rim = null, 
 }
 
 // Sidoprofil som skjuts ut tvärs över bilen. Punkterna är [längs, höjd]
-const across = (shape, w, bevel) => new THREE.ExtrudeGeometry(shape, { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 12 }).translate(0, 0, -(w - bevel * 2) / 2).rotateY(-PI / 2);
+export const across = (shape, w, bevel) => new THREE.ExtrudeGeometry(shape, { depth: w - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 12 }).translate(0, 0, -(w - bevel * 2) / 2).rotateY(-PI / 2);
 
 // Veteranbil, fronten mot +z. y = marknivån under däcken. wreck: rostig, utan hjul och glas
 export function veteran(F, r, y, col, { wreck = false, z = 0, x = 0, rot = 0 } = {}) {

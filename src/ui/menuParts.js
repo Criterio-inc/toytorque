@@ -27,7 +27,7 @@ export const BLURB = {
   tradgarden: 'Trädgården. Under pergolan med rosor, in i växthuset, genom häckgången och över dammen på en bro som saknar sina sista plankor. Sedan redskapsboden och köksträdgårdens pallkragar. Genvägen går genom hålet i häcken och ett cementrör i äppelgården.',
   leksaksaffaren: 'Leksaksaffären. Efter stängning mellan plåtrobotar, nallar och dockskåp: hopp från klossborgens vindbrygga och genväg under tågbordet.',
   museet: 'Museet. Efter stängning: röda mattan genom dinosauriens bröstkorg, gravkammaren med målade pelare, riddarsalen, ett hopp från månlandaren i rymdsalen och in under valen. Genvägen är personalgången, i slalom mellan städvagnar och skåp.',
-  kvarteret: 'Kvarteret. Villagatan i solsken utan höga kantstenar: gena över gräsremsan om du vågar, men akta brevlådorna, staketen och träden. Den branta backen uppför Oak Avenue, rondellen på kullen och nerför bakgården. Genvägen går genom garaget.',
+  kvarteret: 'Kvarteret. Bakgatan en sen eftermiddag: förbi vedtravar och soptunnor, rakt igenom garaget och över det öppna schaktet på bygget. Sedan tvättgården, det randiga ljuset under altanen och syrengången hem. Genvägen går genom dagvattenröret.',
 };
 export const SETTINGS_KEY = 'revolt.settings';
 // Utvecklarläget (lås upp allt) visas bara med ?dev=1 i adressen: i spelarens meny låg det tre tryck från startmenyn
