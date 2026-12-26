@@ -23,7 +23,7 @@ const brickMaps = () => cached('brick', () => {
   });
 });
 // Slät gjuten betong med porer, 2,4 m per upprepning
-const concreteMaps = () => cached('concrete', () => {
+export const concreteMaps = () => cached('concrete', () => {
   const S = 1024, r = rng(311), n = valueNoise(S, S, 6, 5, r), f = valueNoise(S, S, 160, 2, r), P = Array.from({ length: 260 }, () => [r() * S, r() * S, 1 + r() * r() * 5]), pit = new Float32Array(S * S);
   for (const [px, py, R] of P) for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const d = Math.hypot(x, y) / R; if (d < 1) pit[wrap(Math.round(py + y), S) * S + wrap(Math.round(px + x), S)] = 1 - d * d; }
   return build(S, 1.7, (x, y, i) => { const k = 0.5 + (n[i] - 0.5) * 0.26 + (f[i] - 0.5) * 0.07 - pit[i] * 0.2; return [0.7 + (f[i] - 0.5) * 0.35 - pit[i] * 0.6, k, k * 0.99, k * 0.96, 0.4 + n[i] * 0.35]; });
