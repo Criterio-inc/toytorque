@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { tradgarden } from './tradgarden.js';
 import { addStoneBridge } from './stoneBridge.js';
 import { terrainGeometry } from './terrain.js';
 import { makeMudPath, soilMaterial } from './mudArt.js';
@@ -10,21 +9,68 @@ import { rng } from './artKit.js';
 // ---------------------------------------------------------------------------
 // Ängen: stilprov för ett mer verklighetstroget utseende (startas med
 // ?level=angen i utvecklingsläget). En traktorstig genom en sensommaräng i låg
-// kvällssol, sedd i bilens ögonhöjd. Dragningen är lånad från Trädgården tills
-// vidare; blir utseendet godkänt får banan en egen.
+// kvällssol, sedd i bilens ögonhöjd. Dragningen är den Trädgården hade innan den
+// byggdes om till rum: en åtta på kuperad mark med en bro.
 // ---------------------------------------------------------------------------
 
 const SIZE = 86;
 
 export const angen = {
-  ...tradgarden,
   id: 'angen',
   name: 'Ängen',
   layout: 1,
+  laps: 3,
   evening: false,
+  floor: { size: SIZE },
+  walls: { height: 6 },
+  track: {
+    scale: 1,
+    roadHalf: 1.7,
+    spacing: 0.6,
+    checkpoints: 24,
+    barrierHeight: 0.2,
+    barrierThick: 0.14,
+    lineMargin: 0.8,
+    start: { x: -32, z: -2 },
+    // En åtta genom palmhuset. Västra rakan (start) norrut, en lång diagonal
+    // ner genom hålvägen i mitten, upp över terrassen i öster och tillbaka
+    // över stenbron, som går över hålvägen.
+    corners: [
+      { x: -32, z: 30, r: 7 },
+      { x: -6, z: 13, r: 7 },
+      { x: 6, z: -5, r: 7 },
+      { x: 32, z: -34, r: 6 },
+      { x: 32, z: 28, r: 7 },
+      { x: -32, z: -31, r: 7 },
+    ],
+    // Marken: terrassen i öster (platt överst, brant gräsbank mot väster),
+    // hålvägen där diagonalen sänker sig under bron, och en låg kulle i
+    // nordväst som hårnålen ligger i.
+    terrain: {
+      hills: [
+        { terrace: true, x: 32, z: -4, ax: 7, az: 22, ex: 2.6, ez: 15, h: 2.6 },
+        { x: 2.3, z: 0.6, rx: 15, rz: 5.5, rot: 0.98, h: -1.3 },
+        { x: -26, z: 31, r: 9, h: 0.9 },
+        { x: -6, z: 30, r: 8, h: 0.6 },
+        { x: 18, z: -22, r: 9, h: 0.7 },
+      ],
+      blend: 4,
+    },
+    // Stenbron på diagonalen tillbaka, över hålvägen
+    bridges: [{ from: [10.5, 8.2], to: [-6, -7.03] }],
+    elevation: [
+      { at: [18, 15.1], y: 0 },
+      { at: [6.5, 4.5], y: 1.2 }, // inte i själva korsningen: där ligger två vägbitar
+      { at: [-2, -3.34], y: 1.2 },
+      { at: [-13, -13.5], y: 0 },
+    ],
+    bank: [{ at: [-34, 32], deg: 16, fade: 4 }, { at: [-34, -33], deg: 20, fade: 4 }],
+    freeRoam: true,
+    checkpointHalf: 6,
+  },
   sky: 0xe9dcc4,
   fog: { near: 9, far: 165, color: 0xe6d3b4 },
-  trackTheme: { ...tradgarden.trackTheme, road: '#6b5138', roadRough: 0.95, embank: 0x4b5a26 },
+  trackTheme: { covered: true, lineLift: 0.018, side: 0x5a5850, pillar: 0x8a857a, barrierA: 0xaaa496, barrierB: 0x938e81, road: '#6b5138', roadRough: 0.95, embank: 0x4b5a26 },
   skyGradient: [0x9fb9cf, 0xf3dfba, 0xd9c49c],
   skyDome: { top: 0x5f9fd8, horizon: 0xffdca0, cloud: 0xfff4e2, cloudShade: 0xd8c0a8, coverage: 0.36, sunSize: 0.0009 },
   dust: 0x7a6145,
@@ -40,6 +86,9 @@ export const angen = {
     envIntensity: 0.75,
     envFromSky: true,
   },
+
+  statics: [],
+  props: [],
 
   environment({ scene, world, RAPIER, track }) {
     const gy = (x, z) => track.ground.heightAt(x, z), half = SIZE / 2, r = rng(303);

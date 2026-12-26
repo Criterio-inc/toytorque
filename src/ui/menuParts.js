@@ -24,7 +24,7 @@ export const BLURB = {
   lagret: 'Ett varuhuslager före leverans: pallgången, containern med hoppet, packhallen under rullbanan, plocklagret, returerna och truckrummet.',
   spokstaden: 'En övergiven gruvstad: huvudgatan, saloonen, den timrade gruvan med räls, hoppet ut i ravinen, stallet och smedjan.',
   kryssaren: 'En gammal ångare i låg sol: promenaddäcket under livbåtarna, hoppet från lastluckan, matsalen, byssan, maskinrummet och hyttkorridoren.',
-  tradgarden: 'Trädgården. Palmhuset på riktigt kuperad mark: uppför slänten till den höga terrassen, ner i hålvägen och under stenbron, och sedan över samma bro ett halvt varv senare. Två doserade kurvor och låga häckar i svängarna.',
+  tradgarden: 'Trädgården. Under pergolan med rosor, in i växthuset, genom häckgången och över dammen på en bro som saknar sina sista plankor. Sedan redskapsboden och köksträdgårdens pallkragar. Genvägen går genom hålet i häcken och ett cementrör i äppelgården.',
   leksaksaffaren: 'Leksaksaffären. Efter stängning mellan plåtrobotar, nallar och dockskåp: hopp från klossborgens vindbrygga och genväg under tågbordet.',
   museet: 'Museet. Efter stängning: röda mattan genom dinosauriens bröstkorg, gravkammaren med målade pelare, riddarsalen, ett hopp från månlandaren i rymdsalen och in under valen. Genvägen är personalgången, i slalom mellan städvagnar och skåp.',
   kvarteret: 'Kvarteret. Villagatan i solsken utan höga kantstenar: gena över gräsremsan om du vågar, men akta brevlådorna, staketen och träden. Den branta backen uppför Oak Avenue, rondellen på kullen och nerför bakgården. Genvägen går genom garaget.',

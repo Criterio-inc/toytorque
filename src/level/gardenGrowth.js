@@ -11,11 +11,11 @@ const cached = artCache();
 // buskar och klippta häckar. Varje form är en liten geometri som upprepas.
 // ---------------------------------------------------------------------------
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+export const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+export const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 // Samlar trianglar till en växt. Höjden 1 motsvarar tip = 1 (vind och ljus).
-class Plant {
+export class Plant {
   constructor(height = 1) { this.h = height; this.pos = []; this.nor = []; this.col = []; this.tip = []; this.idx = []; }
   v(p, n, c, t = p.y / this.h) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(...c); this.tip.push(Math.max(0, Math.min(1, t))); return this.pos.length / 3 - 1; }
   // Blad från a i riktning d: längd L, bredd W, vikt längs mitten, hängande spets. segs ger böjen.
@@ -47,14 +47,19 @@ class Plant {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; ring.push(this.v(at.clone().addScaledVector(u, Math.cos(a) * R * eyeR).addScaledVector(s, Math.sin(a) * R * eyeR).addScaledVector(d, R * 0.04), d, mul(eye, 0.75), 1)); }
     for (let i = 0; i < 6; i++) this.idx.push(c, ring[i], ring[(i + 1) % 6]);
   }
+  // Frukt: en låg boll, squash plattar till den
+  ball(at, R, c, squash = 1) {
+    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const n = V(p.getX(i), p.getY(i), p.getZ(i)); this.idx.push(this.v(V(at.x + n.x * R, at.y + n.y * R * squash, at.z + n.z * R), n, mul(c, 0.8 + n.y * 0.3), 1)); }
+  }
   done() { return geo(this.pos, this.nor, this.col, this.tip, this.idx); }
 }
 
-const dirOut = (r, up = 0.3, spread = 1) => { const a = r() * 6.283; return V(Math.cos(a) * spread, up + (r() - 0.5) * 0.4, Math.sin(a) * spread).normalize(); };
-const GREEN = { dark: [0.045, 0.115, 0.028], mid: [0.08, 0.17, 0.035], light: [0.15, 0.25, 0.05], grey: [0.13, 0.18, 0.11] };
+export const dirOut = (r, up = 0.3, spread = 1) => { const a = r() * 6.283; return V(Math.cos(a) * spread, up + (r() - 0.5) * 0.4, Math.sin(a) * spread).normalize(); };
+export const GREEN = { dark: [0.045, 0.115, 0.028], mid: [0.08, 0.17, 0.035], light: [0.15, 0.25, 0.05], grey: [0.13, 0.18, 0.11] };
 
 // Bladkudde: blad fördelade i en halvkula, ytterst ljusast
-function mound(P, r, n, { R, H, L, W, c, up = 0.5, opt }) {
+export function mound(P, r, n, { R, H, L, W, c, up = 0.5, opt }) {
   for (let i = 0; i < n; i++) {
     const a = r() * 6.283, e = Math.pow(r(), 0.7) * 1.45, k = 0.45 + 0.55 * Math.sqrt(r()), y = Math.cos(e) * H * k, q = Math.sin(e) * R * k;
     const d = V(Math.cos(a) * Math.sin(e), Math.cos(e) * 0.8 + up * (r() - 0.2), Math.sin(a) * Math.sin(e)).normalize();
@@ -126,6 +131,8 @@ const GREENS = {
   azalea: (P, r) => { mound(P, r, 330, { R: 0.35, H: 0.52, L: 0.06, W: 0.03, c: GREEN.dark }); for (let i = 0; i < 46; i++) { const a = r() * 6.283, e = Math.pow(r(), 0.6) * 1.35, d = V(Math.cos(a) * Math.sin(e), Math.cos(e) + 0.1, Math.sin(a) * Math.sin(e)).normalize(); P.daisy(V(d.x * 0.36, Math.max(0.05, d.y * 0.53), d.z * 0.36), d, 0.034, 5, mul([0.8, 0.16, 0.32], 0.8 + r() * 0.5), null, { w: 0.66, cup: 0.35 }); } },
 };
 const HEIGHT = { pelargonRod: 0.36, pelargonRosa: 0.36, ringblomma: 0.34, prastkrage: 0.42, lavendel: 0.42, tulpan: 0.42, ormbunke: 0.5, storblad: 0.95, funkia: 0.3, buske: 0.62, azalea: 0.55 };
+// Fler sorter läggs till av gardenVeg.js: { namn: [höjd, (P, r) => ...] }
+export function addKinds(more) { for (const [k, [h, draw]] of Object.entries(more)) { GREENS[k] = draw; HEIGHT[k] = h; } }
 const plantGeo = (kind, v) => cached(`p_${kind}_${v}`, () => { const P = new Plant(HEIGHT[kind]); (FLOWERS[kind] ?? GREENS[kind])(P, rng(kind.length * 131 + kind.charCodeAt(1) * 7 + v)); return P.done(); });
 
 // Bestånd: samma sort står ihop i fält på ett par meter, som en trädgårdsmästare planterar
@@ -133,7 +140,7 @@ const patchAt = (x, z, scale, ch) => { const d = patchMap().image.data; return d
 const field = (x, z, n, salt) => { const wx = x + (patchAt(x, z, 9, 0) - 0.5) * 3, wz = z + (patchAt(x, z, 9, 1) - 0.5) * 3; return Math.floor(rng(Math.floor(wx / 2.3) * 73 + Math.floor(wz / 2.3) * 151 + salt * 997 + 5e5)() * n); };
 
 // bushes, ferns, flowers: [{x, z, y, s}] med y som växtens fot
-export function growBeds(scene, { bushes, ferns, flowers }) {
+export function growBeds(scene, { bushes = [], ferns = [], flowers = [], plants = [] }) {
   if (!scene) return [];
   const r = rng(611), bins = {}, F = Object.keys(FLOWERS);
   const put = (kind, it, k) => { const v = r() < 0.5 ? 0 : 1, s = k * (it.s ?? 1) * (0.85 + r() * 0.3), b = 0.85 + r() * 0.3; (bins[`${kind}|${v}`] ??= []).push({ x: it.x, y: it.y, z: it.z, ry: r() * 6.283, rx: (r() - 0.5) * 0.12, s, h: s * (0.9 + r() * 0.25), c: [b, b * (0.96 + r() * 0.08), b] }); };
@@ -141,6 +148,7 @@ export function growBeds(scene, { bushes, ferns, flowers }) {
   for (const it of flowers) for (let k = 0; k < (it.single ? 1 : 3); k++) { const a = r() * 6.283, d = k ? 0.2 + r() * 0.12 : 0; put(F[field(it.x, it.z, F.length, 1)], { ...it, x: it.x + Math.cos(a) * d, z: it.z + Math.sin(a) * d }, 1.12); }
   for (const it of ferns) { const k = field(it.x, it.z, 3, 2); put(k === 0 ? 'storblad' : k === 1 ? 'ormbunke' : 'funkia', it, 1.05); }
   for (const it of bushes) put(field(it.x, it.z, 3, 3) === 0 ? 'azalea' : 'buske', it, 0.95);
+  for (const it of plants) put(it.kind, it, 1); // bestämda sorter
   const soft = plantMaterial('bed', { through: 1.8, sway: 0.35, soft: 0.7, dark: 0.34 });
   return Object.entries(bins).flatMap(([k, list]) => { const [kind, v] = k.split('|'); return patches(scene, plantGeo(kind, +v), soft, list, { cell: 7, far: 48, thin: false, cast: true }); });
 }

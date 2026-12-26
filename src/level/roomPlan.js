@@ -45,7 +45,7 @@ export function wallPieces(rooms) {
 }
 
 // Där vägen går genom väggen: [{ at, w, h, y }] längs väggen
-function crossings(track, w, doorH, pad) {
+export function crossings(track, w, doorH, pad) {
   const L = [];
   const run = (T, n, closed) => {
     for (let i = 0; i < n; i++) {

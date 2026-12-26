@@ -774,7 +774,7 @@ function addPalms(scene, palms) {
 // ===========================================================================
 
 /** hedges: [{x, z, w, d, h, rotY}] klippta lådhäckar med kolliderare. */
-export function addHedges(scene, world, RAPIER, hedges) {
+export function addHedges(scene, world, RAPIER, hedges, { per = 400, far = 26, light = 1 } = {}) {
   if (world) {
     const body = fixedBody(world, RAPIER);
     for (const H of hedges) boxCollider(world, RAPIER, body, H.w / 2, H.h / 2, H.d / 2, H.x, (H.y ?? 0) + H.h / 2, H.z, H.rotY ?? 0, 0.5);
@@ -787,8 +787,9 @@ export function addHedges(scene, world, RAPIER, hedges) {
     g.translate(H.x, (H.y ?? 0) + H.h / 2, H.z);
     return g;
   });
-  scene.add(shadowed(new THREE.Mesh(mergeAll(geos), hedgeMaterial())));
-  return growSprigs(scene, hedges.flatMap((H) => boxPoints(H, 400, r)), { cell: 5, far: 26, seed: 34 });
+  const mat = light === 1 ? hedgeMaterial() : cached('hedgeMat' + light, () => { const m = hedgeMaterial().clone(); m.color.setRGB(light, light, light * 0.86); return m; });
+  scene.add(shadowed(new THREE.Mesh(mergeAll(geos), mat)));
+  return growSprigs(scene, hedges.flatMap((H) => boxPoints(H, per, r)), { cell: 5, far, seed: 34 });
 }
 
 /** Parkbänkar av trä med gjutjärnsben: [{x, z, y?, rotY}]. */
