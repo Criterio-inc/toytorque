@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng, atlasPlane } from './artKit.js';
 import { cellUV } from './kitchenAtlas.js';
-import { box, pad, rgb, place, rod, lathe, frame, cyl } from './kitchenParts.js';
+import { box, rgb, rod, lathe, frame, cyl } from './kitchenParts.js';
 import { glow } from './kitchenRoom.js';
 
 // ===========================================================================
@@ -241,137 +241,9 @@ export function addStool(C, { x, z, rotY = 0, seat = 0.65 }) {
   F.add('wood', lathe([[0, 0], [0.17, 0], [0.19, 0.012], [0.193, 0.026], [0.185, 0.038], [0.15, 0.041], [0, 0.034]], 0, seat - 0.04, 0, 32), rgb(0xc49a68));
 }
 
-// Matbord på fyra ben med sarg
-export function addTable(C, { x, z, rotY = 0, len = 3.4, depth = 1.1, h = 0.75 }) {
-  const F = frame(C, x, z, rotY);
-  const lx = len / 2 - 0.08, lz = depth / 2 - 0.08, leg = 0.07;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.solid(leg / 2, (h - 0.04) / 2, leg / 2, sx * lx, (h - 0.04) / 2, sz * lz);
-  F.solid(len / 2, 0.06, depth / 2, 0, h - 0.06, 0);
-  if (!C.B) return;
-  const oak = rgb(0xe8c99c);
-  for (let k = 0; k < 6; k++) F.box('wood', len, 0.04, depth / 6 - 0.0015, 0, h - 0.02, -depth / 2 + (k + 0.5) * depth / 6, oak); // sex plankor
-  F.box('wood', len - 0.2, 0.08, 0.025, 0, h - 0.08, lz, oak);
-  F.box('wood', len - 0.2, 0.08, 0.025, 0, h - 0.08, -lz, oak);
-  F.box('wood', 0.025, 0.08, depth - 0.2, lx, h - 0.08, 0, oak);
-  F.box('wood', 0.025, 0.08, depth - 0.2, -lx, h - 0.08, 0, oak);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    F.add('wood', new THREE.CylinderGeometry(0.03, 0.022, h - 0.04, 10).translate(sx * lx, (h - 0.04) / 2, sz * lz), oak);
-  }
-  // Duk, ljusstakar, skål och glas på bordet
-  F.box('fabric', 0.45, 0.003, depth + 0.02, 0, h + 0.0015, 0, rgb(0x9fb3a0));
-  for (const k of [-0.25, 0.25]) {
-    F.add('brass', cyl(0.035, 0.045, 0.06, k, h, 0, 14), rgb(BRASSC));
-    F.add('paint', cyl(0.012, 0.012, 0.22, k, h + 0.06, 0, 10), rgb(0xf6f1e4));
-  }
-  F.add('ceramic', lathe([[0, 0], [0.06, 0], [0.14, 0.07], [0.15, 0.08], [0.06, 0.01], [0, 0.01]], 0.75, h, 0.1, 20), rgb(0xd9643e));
-  for (let k = 0; k < 6; k++) F.add('ceramic', new THREE.SphereGeometry(0.036, 12, 10).translate(0.72 + (k % 3) * 0.04 - 0.02, h + 0.06, 0.06 + Math.floor(k / 3) * 0.06), rgb([0xf28c1a, 0xd8362b, 0x9ccc3c][k % 3]));
-  for (const [gx, gz] of [[-1.1, 0.3], [-0.9, -0.3], [1.2, -0.3], [-1.4, -0.32]]) {
-    F.add('glass', cyl(0.035, 0.03, 0.11, gx, h, gz, 12), [1, 1, 1]);
-    F.add('ceramic', cyl(0.12, 0.12, 0.012, gx - 0.12 * Math.sign(gz) * 0, h, gz - Math.sign(gz) * 0.12, 24), rgb(0xf6f4ef));
-  }
-}
-
-// Stol med pinnrygg. (x, z) = sitsens mitt, framsidan mot +z.
-export function addChair(C, { x, z, rotY = 0, color = 0xe2c393, paint = false }) {
-  const F = frame(C, x, z, rotY);
-  const sh = 0.46, lx = 0.19, lz = 0.18, leg = 0.035;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.solid(leg / 2, sh / 2, leg / 2, sx * lx, sh / 2, sz * lz);
-  F.solid(lx, 0.07, lz, 0, 0.12, 0); // sargen/slåarna: bilar kan inte gömma sig under stolen
-  F.solid(0.22, 0.02, 0.21, 0, sh - 0.02, 0);
-  F.solid(0.22, 0.22, 0.02, 0, sh + 0.22, -lz);
-  if (!C.B) return;
-  const key = paint ? 'lacquer' : 'wood';
-  const col = rgb(color);
-  F.box(key, 0.44, 0.03, 0.42, 0, sh - 0.015, 0.0, col);
-  for (const sx of [-1, 1]) {
-    F.add(key, new THREE.CylinderGeometry(0.017, 0.014, sh - 0.03, 8).translate(sx * lx, (sh - 0.03) / 2, lz), col);
-    F.add(key, new THREE.CylinderGeometry(0.017, 0.014, 0.9, 8).translate(sx * lx, 0.45, -lz), col);
-    F.add(key, rod(sx * lx, 0.15, -lz, sx * lx, 0.15, lz, 0.009), col);
-  }
-  F.add(key, rod(-lx, 0.2, lz, lx, 0.2, lz, 0.009), col);
-  F.box(key, 0.42, 0.06, 0.025, 0, 0.86, -lz, col);
-  for (let k = 0; k < 5; k++) F.add(key, rod(-0.12 + k * 0.06, sh, -lz, -0.12 + k * 0.06, 0.83, -lz, 0.008), col);
-  F.add('fabric', pad(0.37, 0.045, 0.35, 0, sh + 0.02, 0.01, 0.02), rgb(0x9a8c70)); // dyna
-}
-
-// Pendellampa: sladd från taket, skärm och glödande lampa
-export function addPendant(C, { x, z, y = 1.6, ceil = 2.7, color = 0x2f3b36, r = 0.2 }) {
-  if (!C.B) return;
-  C.B.add('black', rod(x, y + 0.15, z, x, ceil, z, 0.004), rgb(0x111111));
-  C.B.add('paint', lathe([[0.02, 0.17], [0.05, 0.16], [r * 0.7, 0.07], [r, 0], [r - 0.006, 0], [r * 0.7 - 0.006, 0.065], [0.045, 0.155], [0.015, 0.165]], x, y, z, 24), rgb(color));
-  C.B.add('brass', cyl(0.025, 0.025, 0.04, x, y + 0.15, z, 10), rgb(BRASSC));
-  C.B.add('lit', new THREE.SphereGeometry(0.05, 14, 10).translate(x, y + 0.04, z), glow(C, 1.3));
-}
-
 // ===========================================================================
 // Vardagsrum och övrigt
 // ===========================================================================
-
-export function addSofa(C, { x, z, rotY = 0, len = 2.3 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(len / 2, 0.22, 0.46, 0, 0.22, 0);
-  F.solid(len / 2, 0.2, 0.1, 0, 0.6, -0.36);
-  if (!C.B) return;
-  const fab = rgb(0x6f8197), dark = rgb(0x5c6b80);
-  F.box('fabric', len, 0.28, 0.92, 0, 0.2, 0, dark);
-  F.box('fabric', len - 0.3, 0.14, 0.7, 0, 0.41, 0.08, fab);
-  F.box('fabric', len, 0.45, 0.2, 0, 0.6, -0.36, dark);
-  for (const s of [-1, 1]) F.box('fabric', 0.15, 0.32, 0.92, s * (len / 2 - 0.075), 0.5, 0, dark);
-  for (const k of [-0.55, 0.0, 0.55]) F.add('fabric', box(0.6, 0.38, 0.14, k, 0.68, -0.22), fab);
-  F.add('fabric', box(0.4, 0.36, 0.1, -0.75, 0.68, -0.12).rotateZ(0.0), rgb(0xd28a52));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.add('wood', cyl(0.02, 0.015, 0.06, sx * (len / 2 - 0.08), 0, sz * 0.38, 8), rgb(0x6b4a2f));
-}
-
-export function addArmchair(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.42, 0.25, 0.42, 0, 0.25, 0);
-  F.solid(0.42, 0.25, 0.08, 0, 0.7, -0.34);
-  if (!C.B) return;
-  const fab = rgb(0xcf8a4a);
-  F.box('fabric', 0.84, 0.18, 0.8, 0, 0.32, 0, fab);
-  F.box('fabric', 0.84, 0.6, 0.16, 0, 0.66, -0.34, fab);
-  for (const s of [-1, 1]) F.box('fabric', 0.12, 0.24, 0.8, s * 0.36, 0.5, 0, fab);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.add('wood', rod(sx * 0.33, 0.23, sz * 0.3, sx * 0.38, 0, sz * 0.36, 0.018), rgb(0x6b4a2f));
-}
-
-export function addCoffeeTable(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.6, 0.02, 0.32, 0, 0.42, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.solid(0.02, 0.2, 0.02, sx * 0.52, 0.2, sz * 0.25);
-  if (!C.B) return;
-  for (let k = 0; k < 4; k++) F.box('wood', 1.2, 0.04, 0.159, 0, 0.42, -0.24 + k * 0.16, rgb(0xa87a4a));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.add('wood', cyl(0.022, 0.018, 0.4, sx * 0.52, 0, sz * 0.25, 8), rgb(0xc59a6a));
-  F.add('decal', atlasPlane(0.22, 0.28, cellUV('magazine')).rotateX(-Math.PI / 2).rotateY(0.3).translate(-0.25, 0.443, 0.05), [1, 1, 1]);
-  F.add('ceramic', cyl(0.045, 0.04, 0.09, 0.3, 0.44, -0.08, 14), rgb(0xe8d9c5));
-}
-
-export function addTvBench(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.both('wood', 1.8, 0.45, 0.42, 0, 0.225 + 0.08, 0, rgb(0xc59a6a));
-  F.solid(0.6, 0.38, 0.03, 0, 0.53 + 0.38, -0.05);
-  if (!C.B) return;
-  for (const sx of [-1, 1]) F.box('paint', 0.04, 0.08, 0.36, sx * 0.8, 0.04, 0, rgb(0x2a2420));
-  F.box('lacquer', 0.86, 0.38, 0.02, -0.44, 0.31, 0.22, rgb(0x9fb3a0));
-  F.box('lacquer', 0.86, 0.38, 0.02, 0.44, 0.31, 0.22, rgb(0xe8dccb));
-  F.box('black', 1.22, 0.71, 0.04, 0, 0.58 + 0.36, -0.05, rgb(0x16171a));
-  F.add('decal', atlasPlane(1.18, 0.67, cellUV('tv')).translate(0, 0.94, -0.028), [1, 1, 1]);
-  F.box('black', 0.3, 0.02, 0.18, 0, 0.535, -0.05, rgb(0x16171a));
-  F.box('black', 0.05, 0.06, 0.03, 0, 0.56, -0.05, rgb(0x16171a));
-}
-
-export function addBookshelf(C, { x, z, rotY = 0, w = 1.6, h = 1.9, shelves = 5 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(w / 2, h / 2, 0.17, 0, h / 2, 0.17);
-  if (!C.B) return;
-  const col = rgb(0xf3efe6);
-  F.box('lacquer', w, h, 0.02, 0, h / 2, 0.01, col);
-  for (const s of [-1, 1]) F.box('lacquer', 0.025, h, 0.34, s * (w / 2 - 0.0125), h / 2, 0.17, col);
-  for (let k = 0; k <= shelves; k++) {
-    const y = 0.04 + k * ((h - 0.06) / shelves);
-    F.box('lacquer', w, 0.025, 0.34, 0, y, 0.17, col);
-    if (k < shelves) F.add('decal', atlasPlane(w - 0.06, (h - 0.06) / shelves - 0.04, cellUV('spines')).translate(0, y + ((h - 0.06) / shelves) / 2, 0.3), [1, 1, 1]);
-  }
-}
 
 // Ett blad: V-vikt längs mittnerven, brett nedanför mitten och hängande i spetsen
 function blade(L, W, droop) {
@@ -407,26 +279,6 @@ export function addPlant(C, { x, z, size = 1, seed = 1, pot = 0xcfc2ac }) {
   }
 }
 
-export function addDogBed(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.45, 0.1, 0.35, 0, 0.1, 0);
-  if (!C.B) return;
-  F.add('fabric', new THREE.TorusGeometry(0.36, 0.1, 10, 28).rotateX(Math.PI / 2).scale(1.2, 1, 1).translate(0, 0.1, 0), rgb(0x8a6a52));
-  F.add('fabric', cyl(0.34, 0.34, 0.08, 0, 0.0, 0, 28).scale(1.2, 1, 1), rgb(0xe9dfcf));
-  F.add('rubber', new THREE.TorusGeometry(0.05, 0.02, 8, 14).translate(0.2, 0.1, 0.05), rgb(0xe53935));
-}
-
-export function addBowls(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.25, 0.04, 0.1, 0, 0.04, 0);
-  if (!C.B) return;
-  for (const [k, col, fill] of [[-0.12, 0x2f7be8, 0x7a4b2a], [0.12, 0xe85a4f, 0x9fc6e8]]) {
-    F.add('ceramic', lathe([[0, 0], [0.08, 0], [0.095, 0.055], [0.085, 0.06], [0.07, 0.015], [0, 0.015]], k, 0, 0, 20), rgb(col));
-    F.add(fill === 0x9fc6e8 ? 'water' : 'paint', cyl(0.072, 0.072, 0.03, k, 0.012, 0, 18), rgb(fill));
-  }
-  F.box('rubber', 0.55, 0.004, 0.24, 0, 0.002, 0, rgb(0x6b7a6b));
-}
-
 export function addBench(C, { x, z, rotY = 0, len = 1.6 }) {
   const F = frame(C, x, z, rotY);
   F.solid(len / 2, 0.025, 0.18, 0, 0.43, 0);
@@ -437,64 +289,3 @@ export function addBench(C, { x, z, rotY = 0, len = 1.6 }) {
   F.box('wood', len - 0.2, 0.05, 0.02, 0, 0.18, 0, rgb(0xd7b07c));
 }
 
-// Trappstege i trä med två steg
-export function addStepStool(C, { x, z, rotY = 0 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.22, 0.23, 0.18, 0, 0.23, 0);
-  if (!C.B) return;
-  const col = rgb(0xf1f0ea);
-  for (const s of [-1, 1]) F.box('lacquer', 0.03, 0.46, 0.36, s * 0.2, 0.23, 0, col);
-  F.box('wood', 0.44, 0.025, 0.2, 0, 0.46, -0.08, rgb(0xd7b07c));
-  F.box('wood', 0.44, 0.025, 0.18, 0, 0.23, 0.09, rgb(0xd7b07c));
-}
-
-export function addBroom(C, { x, z, rotY = 0, lean = 0.22 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.15, 0.06, 0.04, 0, 0.06, 0);
-  if (!C.B) return;
-  F.box('paint', 0.3, 0.05, 0.06, 0, 0.1, 0, rgb(0xd34b3a));
-  F.box('fabric', 0.29, 0.08, 0.05, 0, 0.04, 0, rgb(0xe2c48a));
-  F.add('wood', rod(0, 0.12, 0, 0, 1.35, -lean, 0.012), rgb(0xd8b384));
-}
-
-// Papperskasse med grönsaker
-export function addGroceryBag(C, { x, z, rotY = 0, seed = 1 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.15, 0.17, 0.09, 0, 0.17, 0);
-  if (!C.B) return;
-  F.box('paint', 0.3, 0.34, 0.18, 0, 0.17, 0, rgb(0xc49a64));
-  F.add('decal', atlasPlane(0.26, 0.3, cellUV('bag')).translate(0, 0.18, 0.091), [1, 1, 1]);
-  const r = rng(seed);
-  F.add('plant', rod(-0.06, 0.25, 0, -0.1, 0.62, -0.04, 0.025), rgb(0x9cc46a)); // purjolök
-  F.add('plant', rod(-0.1, 0.62, -0.04, -0.13, 0.75, -0.05, 0.03), rgb(0x3f7a35));
-  for (let k = 0; k < 3; k++) F.add('ceramic', new THREE.SphereGeometry(0.05, 10, 8).translate(0.05 + (r() - 0.5) * 0.08, 0.36, (r() - 0.5) * 0.06), rgb([0xd8362b, 0xf28c1a, 0xe9d24a][k]));
-  F.add('paint', cyl(0.04, 0.04, 0.24, 0.07, 0.3, 0.02, 12), rgb(0xf4f4f4)); // mjölkpaket i grova drag
-}
-
-// Vältat flingpaket med flingor på golvet
-export function addCereal(C, { x, z, rotY = 0, seed = 3 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.15, 0.035, 0.2, 0, 0.035, 0);
-  if (!C.B) return;
-  F.box('paint', 0.3, 0.07, 0.4, 0, 0.035, 0, rgb(0xf2b51d));
-  F.add('decal', atlasPlane(0.28, 0.38, cellUV('cereal')).rotateX(-Math.PI / 2).translate(0, 0.0705, 0), [1, 1, 1]);
-  const r = rng(seed);
-  for (let k = 0; k < 90; k++) {
-    const a = (r() - 0.5) * 1.6, d = 0.22 + r() * 0.5;
-    F.add('paint', new THREE.SphereGeometry(0.012, 5, 4).scale(1, 0.45, 1).translate(Math.sin(a) * d * 0.8, 0.006, 0.2 + Math.cos(a) * d * 0.6), rgb(0xd9a14a));
-  }
-}
-
-// Bokstapel (liggande kokböcker)
-export function addBookStack(C, { x, z, rotY = 0, n = 5, seed = 1 }) {
-  const F = frame(C, x, z, rotY);
-  F.solid(0.14, n * 0.02, 0.11, 0, n * 0.02, 0);
-  if (!C.B) return;
-  const r = rng(seed);
-  let y = 0;
-  for (let k = 0; k < n; k++) {
-    const t = 0.03 + r() * 0.02;
-    F.box('lacquer', 0.27 + r() * 0.04, t, 0.21 + r() * 0.03, (r() - 0.5) * 0.03, y + t / 2, (r() - 0.5) * 0.03, rgb([0x8a3226, 0x28466a, 0xb98a2e, 0x35603e, 0x5d3556][k % 5]));
-    y += t;
-  }
-}

@@ -23,7 +23,7 @@ import { markCar } from './lens.js';
 import { Dust } from '../vehicle/dust.js';
 
 // Dammfärg per bana (sand, grus, gatudamm; annars ljus däckrök)
-const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, skejtparken: 0xc4c2ba, kryssaren: 0xd8cdbd, museet: 0x3d3748, leksaksaffaren: 0x3c4160 };
+const DUST = { spokstaden: 0xd9b88a, tradgarden: 0xcdbb98, kvarteret: 0xb9ad9a, ormen: 0xc4c2ba, granden: 0x8f93a0, verkstaden: 0xaaa69e, varvet: 0xd8c4a0, kryssaren: 0xd8cdbd, museet: 0x3d3748, leksaksaffaren: 0x3c4160 };
 
 // Frigör grafikkortets minne för en hel bana (geometri, material, texturer)
 // Kasserar en gammal banas grafik. Material, geometrier och texturer som

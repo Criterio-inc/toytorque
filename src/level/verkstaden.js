@@ -20,7 +20,7 @@ export const ROOMS = [
   { id: 'grop', x0: -13, x1: 8, z0: -7, z1: 9, H: 4.2, wall: ['brick', 0xa8a49c], dado: ['brick', 0x7a3a30, 1.25], trim: null, floor: null, ceil: ['corrugated', 0x6c7070], amb: [0.32, 0.32, 0.34], lamps: [[-5, 4], [-1, -2], [3, 4], [7, -2]].map(([x, z]) => tube(x, z, 4.2)).concat([{ x: 1.6, y: -0.1, z: 1, col: [1.7, 1.1, 0.5], r: 1.4 }]) },
 ];
 // pit: smörjgropens ramper och djup, hw = halva bredden. jump: körplåten
-export const KEYS = { WX, NZ, Z, JX, pit: { x0: -1.0, x1: 1.6, x2: 4.8, x3: 7.4, z: 1, deep: 0.62, hw: 1.4 }, jump: { up: 4.6, lip: 1.6, land: 0.3, h: 0.46 }, lifts: [-1.0, 4.3], desk: [WX, -10.4] };
+export const KEYS = { WX, NZ, Z, JX, pit: { x0: -1.7, x1: 1.4, x2: 3.4, x3: 8.6, z: 1, deep: 0.5, hw: 1.4 }, jump: { up: 4.6, lip: 1.8, land: 0.5, h: 0.44 }, lifts: [-1.0, 4.3], desk: [WX, -10.4] };
 const { pit: G, jump: J } = KEYS;
 
 export const verkstaden = {
@@ -38,16 +38,17 @@ export const verkstaden = {
   floor: { size: 60 }, trackTheme: { covered: true, ownEdges: true, road: '#6a6863', lineLift: 0.014 },
   track: {
     scale: 1, roadHalf: 1.65, spacing: 0.6, checkpoints: 14, lineMargin: 0.55, freeRoam: true, checkpointHalf: 2.4, barrierHeight: 0.13, barrierThick: 0.08,
+    aiLimit: [{ from: [JX, 9], to: [JX, 0], max: 8.5 }], // med mer fart studsar de snabbaste bilarna in i kurvan efter hoppet
     start: { x: -11, z: Z },
     corners: [
-      { x: 11.6, z: Z, r: 4.5 }, { x: 14.4, z: 10.4, r: 4.5 }, { x: JX, z: 10.4, r: 3.6 }, { x: JX, z: -4.4, r: 4 }, { x: 13.4, z: -7.2, r: 4 }, { x: 13.4, z: NZ, r: 3.6 },
+      { x: 11.6, z: Z, r: 4.5 }, { x: 14.4, z: 10.4, r: 4.5 }, { x: JX, z: 10.4, r: 3.6 }, { x: JX, z: -9.4, r: 4.4 }, { x: 12.4, z: NZ, r: 6 },
       { x: 5.5, z: NZ, r: 5 }, { x: 0, z: -10.5, r: 5 }, { x: -5.5, z: NZ, r: 5 }, { x: WX, z: NZ, r: 3.8 },
       { x: WX, z: -4.4, r: 4 }, { x: -16.4, z: 0, r: 4 }, { x: WX, z: 4.4, r: 4 }, { x: WX, z: Z, r: 3.8 },
     ],
     elevation: [{ at: [JX, J.up], y: 0 }, { at: [JX, J.lip], y: J.h, linear: true }, { at: [JX, J.land], y: 0 }],
     gaps: [{ from: [JX, J.lip], to: [JX, J.land] }],
-    airZones: [{ from: [JX, J.up], to: [JX, -2.6] }],
-    shortcuts: [{ from: [-8.2, Z], to: [13.4, -10.2], via: [[-4.8, Z], [-4.8, G.z], [13.0, G.z]], r: 3.1, roadHalf: 1.25, ai: 0.25, freeRoam: true, elevation: [{ at: [G.x0, G.z], y: 0 }, { at: [G.x1, G.z], y: -G.deep, linear: true }, { at: [G.x2, G.z], y: -G.deep, linear: true }, { at: [G.x3, G.z], y: 0, linear: true }] }],
+    airZones: [{ from: [JX, J.up], to: [JX, -3] }],
+    shortcuts: [{ from: [-8.6, Z], to: [8.6, NZ], via: [[-4.4, Z], [-4.4, G.z], [13.0, G.z], [13.0, NZ]], r: 3.7, roadHalf: 1.25, ai: 0.25, freeRoam: true, elevation: [{ at: [G.x0, G.z], y: 0 }, { at: [G.x1, G.z], y: -G.deep, linear: true }, { at: [G.x2, G.z], y: -G.deep, linear: true }, { at: [G.x3, G.z], y: 0, linear: true }] }],
   },
   statics: [],
   props: [{ kind: 'cone', at: 0.2, lateral: 1.35 }, { kind: 'cone', at: 0.205, lateral: 1.35 }, { kind: 'can', at: 0.55, lateral: 1.3, color: 0xc0392b }, { kind: 'can', at: 0.553, lateral: 1.1, color: 0x2a6aa8 }, { kind: 'carton', at: 0.8, lateral: -1.3 }],

@@ -20,8 +20,8 @@ const KEY = 'revolt.rivals';
 export const RIVALS = [
   { id: 'kork', name: 'Kapten Kork', level: 'lagret', laps: 2, skill: 0.68, topMul: 0.91, colors: { body: 0xb5651d, trim: 0x2b2b2b, accent: 0xf5e6c8 },
     line: 'Jag kan varenda pall i det här lagret. Du hinner inte ens se mig.' },
-  { id: 'fjader', name: 'Fröken Fjäder', level: 'kitchen', laps: 2, skill: 0.71, topMul: 0.92, colors: { body: 0xf2f2f2, trim: 0xe84a8a, accent: 0xe84a8a },
-    line: 'Lätt på foten, lätt i kurvorna. Försök hänga med över spisen.' },
+  { id: 'fjader', name: 'Fröken Fjäder', level: 'vaningen', laps: 2, skill: 0.71, topMul: 0.92, colors: { body: 0xf2f2f2, trim: 0xe84a8a, accent: 0xe84a8a },
+    line: 'Lätt på foten, lätt i kurvorna. Försök hänga med in under matbordet.' },
   { id: 'rut', name: 'Rostiga Rut', level: 'tradgarden', laps: 3, skill: 0.74, topMul: 0.93, colors: { body: 0x8a4b2a, trim: 0x3f7d3a, accent: 0xd9c7a0 }, reward: 'giraffen',
     line: 'Rost är bara erfarenhet som syns. Vi ses på stenbron.' },
   { id: 'kloss', name: 'Bromsklossen', level: 'kvarteret', laps: 3, skill: 0.77, topMul: 0.94, evening: true, colors: { body: 0x2f3b52, trim: 0xffc533, accent: 0xffc533 },
@@ -30,9 +30,9 @@ export const RIVALS = [
     line: 'Jag sparar aldrig på turbon. Dammet du ser är mitt.' },
   { id: 'dimman', name: 'Dimman', level: 'kryssaren', laps: 3, skill: 0.83, topMul: 0.96, evening: true, colors: { body: 0x7f8c99, trim: 0x1c2733, accent: 0x9fe8ff }, reward: 'pilen',
     line: 'Ingen ser mig komma. I skymningen på däck ser du mig inte gå heller.' },
-  { id: 'pedal', name: 'Professor Pedal', level: 'supermarket', laps: 3, skill: 0.86, topMul: 0.97, colors: { body: 0x2a7d6f, trim: 0xf0e8d0, accent: 0xff7a3c },
+  { id: 'pedal', name: 'Professor Pedal', level: 'saluhallen', laps: 3, skill: 0.86, topMul: 0.97, colors: { body: 0x2a7d6f, trim: 0xf0e8d0, accent: 0xff7a3c },
     line: 'Idealspåret är en fråga om geometri. Jag har räknat på det.' },
-  { id: 'mastaren', name: 'Mästaren', level: 'skejtparken', laps: 4, skill: 0.9, topMul: 0.98, evening: true, colors: { body: 0x111318, trim: 0xd4af37, accent: 0xd4af37 }, reward: 'kungen',
+  { id: 'mastaren', name: 'Mästaren', level: 'ormen', laps: 4, skill: 0.9, topMul: 0.98, evening: true, colors: { body: 0x111318, trim: 0xd4af37, accent: 0xd4af37 }, reward: 'kungen',
     line: 'Alla andra har du slagit. Nu kör vi tills lyktorna tänds.' },
 ];
 

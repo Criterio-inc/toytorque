@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, canvas, toTex, artCache, valueNoise } from './artKit.js';
+import { rng, artCache, valueNoise } from './artKit.js';
 import { build, streaks, surface, plasterMaps, weaveMaps, brushedMaps, paintMaps, std, BASE } from './surfaceKit.js';
 import { sidingMaterial } from './hoodHouse.js';
 import { atlas } from './kitchenAtlas.js';
@@ -21,31 +21,7 @@ const cached = artCache();
 // ===========================================================================
 
 export const TILE = 0.3; // klinkerplattans sida
-const TILES = 4; // plattor per upprepning, i varje led
-
-// Klinker i schack: benvitt med ådror och mörkt grågrönt. Kanterna är rundade och fogen ligger lägre.
-const tileMaps = () => cached('tileMaps', () => {
-  const S = 1024, T = S / TILES, r = rng(21), n = valueNoise(S, S, 7, 5, r), v = valueNoise(S, S, 5, 5, r), f = valueNoise(S, S, 110, 2, r);
-  return build(S, 3.4, (x, y, i) => {
-    const a = Math.floor(x / T), b = Math.floor(y / T), light = (a + b) % 2 === 0, u = x - a * T, w = y - b * T, e = Math.min(u, w, T - 1 - u, T - 1 - w);
-    const fog = e < 2.2 + (n[i] - 0.5) * 1.6 ? 1 : 0, edge = Math.max(0, 1 - e / 9);
-    if (fog) { const k = 0.8 + (f[i] - 0.5) * 0.7; return [0.32 + f[i] * 0.1, 0.27 * k, 0.24 * k, 0.195 * k, 0.95]; }
-    const vein = Math.max(0, 1 - Math.abs(v[i] - 0.5) * 26) * (0.35 + n[i] * 0.9), k = 1 + (n[i] - 0.5) * 0.24 + (f[i] - 0.5) * 0.07, c = light ? [0.63, 0.585, 0.49] : [0.12, 0.142, 0.13], d = light ? 1 - vein * 0.26 : 1 + vein * 1.1;
-    return [0.86 - edge * edge * 0.42 + (n[i] - 0.5) * 0.05 + (f[i] - 0.5) * 0.012, c[0] * k * d, c[1] * k * d, c[2] * k * d * (light ? 1 - vein * 0.06 : 1), 0.24 + n[i] * 0.16 + edge * 0.12];
-  });
-});
-export const tileFloorMaterial = () => cached('m_tileFloor', () => surface('tileFloor', tileMaps(), {
-  metres: TILE * TILES, relief: 0.85, vertexColors: false, offset: -3, envMapIntensity: 1.1,
-  color: `
-    vec2 id = floor(at / ${TILE.toFixed(2)}); float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5), fog = smoothstep(0.62, 0.5, t.a);
-    c *= mix(0.9 + h * 0.18, 0.72 + big.g * 0.5, fog);
-    // Skurtorkat: matta stråk där många går, blankare intill skåpen, smulor och fett i fogarna
-    float worn = smoothstep(0.4, 0.72, big.r * 0.55 + mid.g * 0.45);
-    c = mix(c, c * vec3(0.8, 0.75, 0.66), worn * 0.42);
-    c = mix(c, vec3(0.055, 0.042, 0.03), fog * smoothstep(0.42, 0.75, mid.b) * 0.62);
-    gN.a = clamp(gN.a + worn * 0.16 + (h - 0.5) * 0.06, 0.0, 1.0);`,
-  rough: 'gN.a',
-}));
+ // plattor per upprepning, i varje led
 
 // Fiskbensparkett, stavar 9 × 45 cm. Mönstret upprepas efter 90 cm, men varje stav får egen ton i shadern.
 const STAVE = 0.09, FISH = 5;
@@ -137,59 +113,3 @@ export const MATERIALS = {
 // Mattorna
 // ===========================================================================
 
-// Vävd matta (kelim) med bård, romber och frans
-export function rugTexture() {
-  return cached('rugTex', () => {
-    const W = 1024, H = 768;
-    const [c, ctx] = canvas(W, H);
-    const r = rng(61);
-    const terra = '#b4553a', indigo = '#2d3b5c', cream = '#efe3c8', ochre = '#d39b3f', rose = '#c98f86';
-    ctx.fillStyle = cream; ctx.fillRect(0, 0, W, H);
-    // Frans i kortändarna
-    ctx.fillStyle = '#e8dcc0';
-    for (let y = 0; y < H; y += 6) { ctx.fillRect(0, y, 18, 3); ctx.fillRect(W - 18, y, 18, 3); }
-    const m = 22;
-    ctx.fillStyle = indigo; ctx.fillRect(m, 0, W - m * 2, H);
-    ctx.fillStyle = terra; ctx.fillRect(m + 30, 30, W - m * 2 - 60, H - 60);
-    ctx.fillStyle = cream; ctx.fillRect(m + 46, 46, W - m * 2 - 92, H - 92);
-    ctx.fillStyle = terra; ctx.fillRect(m + 60, 60, W - m * 2 - 120, H - 120);
-    // Tandad bård
-    ctx.fillStyle = ochre;
-    for (let x = m + 46; x < W - m - 46; x += 24) {
-      for (const y of [46, H - 60]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y + 14); ctx.lineTo(x + 24, y); ctx.fill(); }
-    }
-    // Romber i mittfältet
-    const cols = [indigo, cream, ochre, rose];
-    const cx0 = m + 60, cy0 = 60, cw = W - m * 2 - 120, ch = H - 120;
-    const nx = 5, ny = 3;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-      const x = cx0 + (i + 0.5) * cw / nx, y = cy0 + (j + 0.5) * ch / ny;
-      for (let k = 3; k >= 0; k--) {
-        const s = (k + 1) * 0.24;
-        ctx.fillStyle = cols[(k + i + j) % 4];
-        ctx.beginPath();
-        ctx.moveTo(x, y - (ch / ny / 2 - 8) * s); ctx.lineTo(x + (cw / nx / 2 - 8) * s, y);
-        ctx.lineTo(x, y + (ch / ny / 2 - 8) * s); ctx.lineTo(x - (cw / nx / 2 - 8) * s, y);
-        ctx.closePath(); ctx.fill();
-      }
-    }
-    // Vävstruktur
-    const img = ctx.getImageData(0, 0, W, H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      const n = ((x + y) % 4 < 2 ? 8 : -8) + (r() - 0.5) * 14;
-      img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
-    }
-    ctx.putImageData(img, 0, 0);
-    return toTex(c, { repeat: false });
-  });
-}
-// Kelimen: mönstret ur bilden, trådarna ur väven
-export const rugMaterial = () => cached('m_rug', () => {
-  const m = surface('rug', weaveMaps(), { metres: 0.24, relief: 1, vertexColors: false, roughness: 0.96, offset: -4, envMapIntensity: 0.5,
-    color: 'c *= 2.1; c *= texture2D(map, vMapUv).rgb * (0.82 + mid.g * 0.26);' });
-  m.map = rugTexture();
-  return m;
-});
-// Vardagsrummets ullmatta
-export const woolMaterial = () => cached('m_wool', () => surface('wool', weaveMaps(), { metres: 0.4, relief: 1.5, vertexColors: false, color: 'c *= 2.0; c *= vec3(0.56, 0.52, 0.45) * (0.8 + mid.g * 0.36);', roughness: 1, offset: -4, envMapIntensity: 0.5 }));

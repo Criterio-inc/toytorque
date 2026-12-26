@@ -27,7 +27,6 @@ export { rng };
 // fysiken (inget document rörs), utan world bara grafiken.
 // ---------------------------------------------------------------------------
 
-
 // --- kuperad mark ------------------------------------------------------------
 // LIFT lyfter allt som byggs inom lifted() (grafik och kollision) till en höjd,
 // så att hus, träd och lyktor kan ställas på terrängen utan egna y-parametrar.
@@ -992,58 +991,6 @@ export function addCar(B, world, RAPIER, { x, z, rot = 0, kind = 'sedan', color 
 // Lekplats
 // ===========================================================================
 
-export function addSwingSet(B, world, RAPIER, { x, z, rot = 0 }) {
-  const w = 3.2, h = 2.2;
-  if (world) {
-    const body = fixedBody(world, RAPIER, x, z, rot);
-    for (const s of [-1, 1]) boxCollider(world, RAPIER, body, 0.08, h / 2, 0.7, s * w / 2, h / 2, 0);
-  }
-  if (!B) return;
-  const M = frame(x, z, rot);
-  const c = hex(0x3a7fc2), y = hex(0xf2c230);
-  for (const s of [-1, 1]) for (const f of [-1, 1]) B.add('metal', beam(s * w / 2, h, 0, s * (w / 2 + 0.1), 0, f * 0.85, 0.07).applyMatrix4(M), c);
-  B.add('metal', beam(-w / 2 - 0.1, h, 0, w / 2 + 0.1, h, 0, 0.08).applyMatrix4(M), c);
-  for (const sx of [-0.8, 0.8]) {
-    for (const k of [-0.22, 0.22]) B.add('metal', beam(sx + k, h, 0, sx + k, 0.5, 0, 0.015).applyMatrix4(M), hex(0x999999));
-    B.add('plastic', box(0.5, 0.04, 0.2, sx, 0.5, 0).applyMatrix4(M), y);
-  }
-}
-
-export function addSlide(B, world, RAPIER, { x, z, rot = 0 }) {
-  if (world) boxCollider(world, RAPIER, fixedBody(world, RAPIER, x, z, rot), 0.4, 0.8, 1.5, 0, 0.8, 0);
-  if (!B) return;
-  const M = frame(x, z, rot);
-  const red = hex(0xd23a2a), grey = hex(0x8c8c8c);
-  // Stege och plattform
-  for (const s of [-1, 1]) B.add('metal', beam(s * 0.25, 0, -1.4, s * 0.25, 1.6, -0.9, 0.05).applyMatrix4(M), grey);
-  for (let k = 1; k < 5; k++) B.add('metal', box(0.5, 0.03, 0.06, 0, k * 0.32, -1.4 + k * 0.1).applyMatrix4(M), grey);
-  B.add('plastic', box(0.7, 0.06, 0.6, 0, 1.6, -0.75).applyMatrix4(M), hex(0xf2c230));
-  // Rutschkanan
-  const len = Math.hypot(2.2, 1.55), ang = Math.atan2(1.55, 2.2);
-  const g = box(0.55, 0.05, len, 0, 0, 0).rotateX(ang);
-  B.add('plastic', g.translate(0, 0.85, 0.65).applyMatrix4(M), red);
-  for (const s of [-1, 1]) B.add('plastic', box(0.04, 0.15, len, 0, 0, 0).rotateX(ang).translate(s * 0.28, 0.92, 0.65).applyMatrix4(M), red);
-}
-
-export function addSandbox(B, world, RAPIER, { x, z, rot = 0, s = 2 }) {
-  if (world) {
-    const body = fixedBody(world, RAPIER, x, z, rot);
-    for (const [hx, hz, px, pz] of [[s / 2, 0.06, 0, s / 2], [s / 2, 0.06, 0, -s / 2], [0.06, s / 2, s / 2, 0], [0.06, s / 2, -s / 2, 0]]) boxCollider(world, RAPIER, body, hx, 0.12, hz, px, 0.12, pz);
-  }
-  if (!B) return;
-  const M = frame(x, z, rot);
-  for (const [w, d, px, pz] of [[s + 0.12, 0.12, 0, s / 2], [s + 0.12, 0.12, 0, -s / 2], [0.12, s, s / 2, 0], [0.12, s, -s / 2, 0]]) B.add('wood', box(w, 0.24, d, px, 0.12, pz, { m: 1 }).applyMatrix4(M), [0.85, 0.7, 0.5]);
-  const sand = new THREE.PlaneGeometry(s - 0.1, s - 0.1, 6, 6).rotateX(-Math.PI / 2);
-  const p = sand.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, 0.15 + Math.sin(p.getX(i) * 3) * Math.cos(p.getZ(i) * 2.5) * 0.03);
-  sand.computeVertexNormals();
-  B.add('sand', sand.applyMatrix4(M), [1, 0.98, 0.94]);
-  // Hink och spade
-  B.add('plastic', cyl(0.11, 0.08, 0.18, 0.4, 0.15, 0.3, 12).applyMatrix4(M), hex(0x2a8ad8));
-  B.add('plastic', box(0.06, 0.03, 0.35, -0.3, 0.2, -0.2).rotateY(0.6).applyMatrix4(M), hex(0xf0d020));
-  B.add('plastic', new THREE.SphereGeometry(0.16, 12, 8).translate(-0.5, 0.31, 0.4).applyMatrix4(M), hex(0xe04050));
-}
-
 // ===========================================================================
 // Rondellens ö: kantsten, gräs, blommor och en flaggstång
 // ===========================================================================
@@ -1470,7 +1417,6 @@ export function addTunnel(B, world, RAPIER, { track, i0, i1, height = 2.5, wallO
   }
   return solid;
 }
-
 
 // ===========================================================================
 // Genvägarnas av- och påfarter

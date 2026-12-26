@@ -191,7 +191,7 @@ export function toLevel(doc) {
   const level = {
     id: `bygg-${slug(doc.name)}-${hash(JSON.stringify(doc.cells))}`, // spöket hör till just den här layouten
     name: doc.name || 'Egen bana',
-    music: warehouse ? 'lagret' : 'kitchen',
+    music: warehouse ? 'lagret' : 'vaningen',
     custom: true,
     laps: 3,
     sky: warehouse ? 0x9fa6ad : theme.sky,

@@ -41,7 +41,8 @@ export const TRACKS = {
     kick: 'x...x...x...x.x.', snare: '....x.......x...', clap: '....x.......x..x', hat: 'x.xxx.xxx.xxx.xx', ohat: '..x...x...x...x.',
     bass: '0.0.8.0.4.4.3.2.', arp: 'x.xx.xx.x.xx.xx.',
   },
-  kitchen: {
+  // Våningen: rask och lite kantig, som att smyga med fart genom någon annans hem
+  vaningen: {
     bpm: 140, root: 43, scale: 'mixo', prog: [0, 3, 6, 3], swing: 0.08, seed: 23, lead: 'square',
     kick: 'x.....x.x.x.....', snare: '....x..g.g..x...', clap: '', hat: 'xxxxxxxxxxxxxxxx', ohat: '......x.......x.',
     bass: '0.0..8.00.4..3.2', arp: 'x..x..x..x..x.x.',
@@ -56,7 +57,8 @@ export const TRACKS = {
     kick: 'x...x...x...x..x', snare: '', clap: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', ohat: '..x...x...x...x.',
     bass: '08080808.8080808', arp: 'xx.xx.xx.xx.xx.x',
   },
-  skejtparken: {
+  // Skejtrännan
+  ormen: {
     bpm: 148, root: 42, scale: 'mixo', prog: [0, 5, 3, 4], swing: 0.04, seed: 61, lead: 'square',
     kick: 'x...x..xx...x...', snare: '....x.......x.g.', clap: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', ohat: '......x.......x.',
     bass: '0.0.8.0.5.5.3.4.', arp: 'xx.x.xx.xx.x.xx.',
@@ -72,11 +74,29 @@ export const TRACKS = {
     kick: 'x...x...x...x...', snare: '....x.......x...', clap: '', hat: 'x.x.x.x.x.x.x.x.', ohat: '..x...x...x...x.',
     bass: '0...0.4.0...0.2.', bassB: '0.4.8.4.0.4.8.2.', arp: 'x.x.x.x.x.x.x.x.',
   },
-  // Snabbköpet: studsig bas, klapp på två och fyra, knäppt melodi
-  supermarket: {
+  // Saluhallen: studsig bas, klapp på två och fyra, knäppt melodi
+  saluhallen: {
     bpm: 126, root: 41, scale: 'mixo', prog: [0, 3, 4, 3], progB: [3, 4, 0, 6], swing: 0.14, seed: 59, lead: 'pluck',
     kick: 'x..x..x...x.....', snare: '....x.......x..g', clap: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', ohat: '',
     bass: '0.8.0.3.4.8.4.3.', bassB: '0..8..0.4..8..3.', arp: 'x..x.x..x..x.x..',
+  },
+  // Gränden i skymning: gungande moll med orgel, som en liten orkester på torget
+  granden: {
+    bpm: 124, root: 38, scale: 'dorian', prog: [0, 3, 4, 0], progB: [5, 3, 6, 4], swing: 0.18, seed: 173, lead: 'organ',
+    kick: 'x..x..x.x..x....', snare: '....x..g....x..g', clap: '', hat: 'x.xxx.xxx.xxx.xx', ohat: '......x.......x.',
+    bass: '0..4..8.0..4.3..', bassB: '0..8..4.3..4..8.', arp: 'x..x..x.x..x..x.',
+  },
+  // Verkstaden: tung bas, slag som på plåt och mässing ovanpå
+  verkstaden: {
+    bpm: 130, root: 40, scale: 'minor', prog: [0, 6, 5, 3], progB: [3, 5, 6, 4], swing: 0.06, seed: 199, lead: 'brass',
+    kick: 'x..x..x.x..x..x.', snare: '....x.......x...', clap: '....x..x....x...', hat: '..x...x...x...x.', ohat: 'x...............',
+    bass: '0.00..0.8.0..3..', bassB: '0.0.8.0.5.5.4.3.', arp: '..x..x....x..x..',
+  },
+  // Varvet: sjömansgung i dur, visslad melodi och plockad bas
+  varvet: {
+    bpm: 128, root: 43, scale: 'mixo', prog: [0, 4, 3, 0], progB: [3, 0, 6, 4], swing: 0.2, seed: 223, lead: 'whistle',
+    kick: 'x.....x.x.....x.', snare: '....x.......x..g', clap: '', hat: 'x.xxx.xxx.xxx.xx', ohat: '',
+    bass: '0..0..4.0..0..8.', bassB: '0..4..8.3..3..4.', arp: 'x..x..x..x..x.x.',
   },
   // Museet om natten: långsamt, moll, en klocka med eko
   museet: {

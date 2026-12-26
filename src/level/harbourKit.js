@@ -14,7 +14,7 @@ export const ROPE = 0xb59a68, W1 = [1, 1, 1];
 // Skrov längs z med fören mot +z och kölen på y = 0. Borden läggs ett och ett så att
 // varje bord får egen ton. paint(v) ger färg efter höjd, 0 = köl och 1 = reling
 export function hull(add, { L = 4, B = 1.5, H = 0.7, n = 9, paint = () => 0xb0743c, key = 'bord', keel = 0.12, deck = null, thwarts = 0, inside = 0x8a6238 } = {}) {
-  const K = 22, half = (u) => { const a = Math.min(1, u / 0.42), f = Math.max(0, (u - 0.42) / 0.58); return B / 2 * (0.68 + 0.32 * Math.sin(a * PI / 2)) * Math.pow(1 - f ** 2.3, 0.85); }; // akter 68 % bredd, för spetsig
+  const K = 22, half = (u) => { const a = Math.min(1, u / 0.42), f = Math.min(1, Math.max(0, (u - 0.42) / 0.58)); return B / 2 * (0.68 + 0.32 * Math.sin(a * PI / 2)) * Math.pow(1 - f ** 2.3, 0.85); }; // akter 68 % bredd, för spetsig
   const rise = (u) => 0.1 * H * (1 - u) ** 2 * 2 + H * 0.3 * Math.max(0, (u - 0.6) / 0.4) ** 2.2, top = (u) => H * (1 + 0.16 * (1 - u) ** 2 + 0.34 * u ** 3), at = (u, v) => { const s = Math.pow(Math.sin(v * PI / 2), 0.82); return [half(u) * s, rise(u) + (top(u) - rise(u)) * (0.36 * v + 0.64 * (1 - Math.cos(v * PI / 2))), (u - 0.5) * L + 0.16 * L * v * Math.max(0, u - 0.7) ** 1 * 1.6]; };
   for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
     const P = [], U = [], v0 = k / n, v1 = (k + 1) / n, lap = 0.012 * (k + 1) / n;

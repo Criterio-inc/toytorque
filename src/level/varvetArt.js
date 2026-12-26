@@ -34,7 +34,7 @@ const SEA = -0.42, DECKS = [[-23, 2, 9, 17], [2, 23, 9, 17], [14, 23, -7, 9], [-
 export function buildVarvet({ scene, world, RAPIER, track, night }) {
   const C = roomCtx(scene, world, RAPIER, MATERIALS, night);
   openPlan(C, ROOMS);
-  const { walls } = buildRooms(C, track, { rooms: ROOMS.map((r) => (r.id === 'brygga' ? { ...r, floor: null } : r)), windows: WINDOWS, doorH: 2.7, pad: 0.3, t: 0.2, trim: null, outside: ['boards', 0x9a3428], cornice: false, floors: false, portal: (F, d, w) => portal(F, d, w) });
+  const { walls } = buildRooms(C, track, { rooms: ROOMS.map((r) => (r.id === 'brygga' ? { ...r, floor: null } : r)), windows: WINDOWS, doorH: 2.7, pad: 0.3, t: 0.2, trim: null, outside: ['boards', 0x8a4032], cornice: false, floors: false, portal: (F, d, w) => portal(F, d, w) });
   decks(C); railings(C, track);
   layRoad(C, track, (room, i, T) => ROAD[room.id] && Math.abs(T.pts[i].y) < 0.012 && { key: ROAD[room.id][0], col: ROAD[room.id][1] });
   if (C.B) { for (const w of WINDOWS) { const s = w.c > 0 ? 1 : -1, x = w.along === 'x', z = w.c - s * 0.1; addWindow(C, { x: x ? w.at : z, z: x ? z : w.at, rotY: x ? (s > 0 ? PI : 0) : -s * PI / 2, w: w.w, h: w.h, sill: w.y, mullions: 2 }); } for (const r of ROOMS) { if (r.roof) roof(C, r); for (const l of r.lamps) if (l.bulb) bulb(C, l, r); } ropes(C, track); }
@@ -54,7 +54,7 @@ function portal(F, d, w) {
   for (const q of [0, 1]) {
     const Q = (k, g, c) => F.add(k, g.translate(0, 0, 0.1).rotateY(q * PI), c), here = turn !== !!q ? w.neg : w.pos, there = turn !== !!q ? w.pos : w.neg; if (!there || !here) continue;
     if (I.SKYLT && ['bathus', 'brygga', 'slip', 'hall', 'loft', 'natbod'].includes(there.id) && d.w > 3) { Q('lacquer', box(1.5, 0.5, 0.03, 0, d.h + 0.42, 0.03), rgb(0x3a2a1e)); Q('skylt', I.SKYLT.plane(there.id, 1.44, 0.44).translate(0, d.h + 0.42, 0.048), W1); }
-    if (!here.out || d.w < 3) continue; const L = d.w / 2; for (const s of [-1, 1]) { const x = s * (d.w / 2 + L / 2 + 0.14), n = 8; for (let k = 0; k < n; k++) Q('wood', box(L / n - 0.008, d.h - 0.06, 0.035, x - L / 2 + (k + 0.5) * L / n, d.h / 2 + 0.03, 0.05), shade(0xa84434, 0.82 + ((k * 5) % 4) * 0.08)); for (const y of [0.35, d.h - 0.35]) Q('wood', box(L - 0.04, 0.14, 0.03, x, y, 0.082), rgb(0x8a3024)); Q('wood', box(Math.hypot(L, d.h - 0.9), 0.12, 0.028, 0, 0, 0).rotateZ(s * Math.atan2(d.h - 0.9, L)).translate(x, d.h / 2, 0.081), rgb(0x8a3024)); }
+    if (!here.out || d.w < 3) continue; const L = d.w / 2; for (const s of [-1, 1]) { const x = s * (d.w / 2 + L / 2 + 0.14), n = 8; for (let k = 0; k < n; k++) Q('wood', box(L / n - 0.008, d.h - 0.06, 0.035, x - L / 2 + (k + 0.5) * L / n, d.h / 2 + 0.03, 0.05), shade(0x94483a, 0.82 + ((k * 5) % 4) * 0.08)); for (const y of [0.35, d.h - 0.35]) Q('wood', box(L - 0.04, 0.14, 0.03, x, y, 0.082), rgb(0x7a3a2e)); Q('wood', box(Math.hypot(L, d.h - 0.9), 0.12, 0.028, 0, 0, 0).rotateZ(s * Math.atan2(d.h - 0.9, L)).translate(x, d.h / 2, 0.081), rgb(0x7a3a2e)); }
   }
   return true;
 }
