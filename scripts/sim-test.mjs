@@ -55,7 +55,7 @@ reseed('revolt');
 // banor, `npm test <avsnitt>` ett avsnitt. `--varv <bana>` är arbetsprocessen som
 // hela sviten startar för varvmatrisen, tre banor åt gången (se längst ner).
 const varvLevel = process.argv[2] === '--varv' ? process.argv[3] : null;
-const only = varvLevel ? '--varv' : process.argv[2];
+const only = varvLevel ? '--varv' : process.argv[2], onlyTrack = process.argv[3]; // npm test genvag varvet kör bara den banan
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok, info }); };
 
@@ -550,7 +550,7 @@ if (fieldRuns === FIELD_LEVELS.length) {
 }
 
 // 10. Vapenkaos: 8 datorförare med vapen ska fortfarande gå i mål
-for (const level of [lagret, spokstaden]) {
+for (const level of [lagret]) {
   if (only) break;
   const world = createWorld(RAPIER);
   const lvl = buildLevel({ world, RAPIER, level });
@@ -657,7 +657,7 @@ if (!only || only === 'vapen') {
 
 // 11. Genväg: en datorförare som alltid tar nivåns genväg ska gå i mål
 // snabbare än utan genvägen, utan att missa checkpoints eller fastna
-for (const level of [lagret, spokstaden]) {
+for (const level of [lagret]) {
   if (only) break;
   const own = level.track.shortcuts || [];
   const without = { ...level, track: { ...level.track, shortcuts: [] } };
@@ -720,7 +720,8 @@ if (!only || only === 'genvag') {
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']]]) {
+  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']], [spokstaden, ['bankvalvet']]]) {
+    if (only && onlyTrack && level.id !== onlyTrack) continue;
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
       const rs = runs(withChance(level, k)), r = median(rs);
@@ -863,7 +864,7 @@ if (!only || only === 'dosering') {
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
   // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
   // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
-  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren'];
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren', 'spokstaden'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;

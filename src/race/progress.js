@@ -30,14 +30,14 @@ export const CUP_REWARDS = {
 // Utmaningstider i tidskörning (bästa varv, sekunder): Raskets varv med
 // datorföraren gånger 1,05, avrundat uppåt till halv sekund.
 export const CHALLENGE = {
-  vaningen: 17.0, saluhallen: 14.5, ormen: 31.5, granden: 17.0, verkstaden: 15.0, varvet: 13.5, lagret: 26.5, spokstaden: 23.5, kryssaren: 16.5, tradgarden: 25.0,
+  vaningen: 17.0, saluhallen: 14.5, ormen: 31.5, granden: 17.0, verkstaden: 15.0, varvet: 13.5, lagret: 26.5, spokstaden: 15.5, kryssaren: 16.5, tradgarden: 25.0,
   leksaksaffaren: 16.5, museet: 17.0, kvarteret: 29.0,
 };
 
 // Banor som vilar tills de är ombyggda i samma stil som de andra. De syns varken i
 // banvalet, cuperna eller rivalerna, men sparade tider och rekord ligger kvar och de
 // går att köra i dev-läge (?level=lagret). Stryk en bana här när den är ombyggd.
-export const RESTING = new Set(['lagret', 'spokstaden']);
+export const RESTING = new Set(['lagret']);
 
 // Bonusbilar för slagna utmaningar (de kan också vinnas i sin cup)
 export const TT_REWARDS = { ormen: 'lerkakan', granden: 'vinden' };
