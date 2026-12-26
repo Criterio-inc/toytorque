@@ -121,7 +121,7 @@ class Batch {
 }
 const UNLIT = new Set(['lit', 'glass', 'pool', 'water']); // lampljuset räknas inte in i dem
 // Väggar och tak ('wall', 'ceiling') kastar skugga: solen kommer bara in genom fönstren
-const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray', 'pool', 'soil', 'contact', 'floor', 'stripe', 'print', 'deck', 'road', 'runner']);
+const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray', 'pool', 'soil', 'contact', 'floor', 'stripe', 'print', 'film', 'strip', 'deck', 'road', 'runner']);
 
 // ===========================================================================
 // Geometrihjälp

@@ -21,7 +21,7 @@ export const BLURB = {
   granden: 'Gränden. En gammal stadskärna i skymning, med upplysta skyltfönster, torget, den låga vinkällaren, bakgården och trappan ner igen. Genvägen går rakt genom bageriet.',
   verkstaden: 'Verkstaden. Under veteranbilarna på lyftarna, mellan däcktravarna, ut på skrotgården, genom lackboxen och in under skrivbordet på kontoret. Genvägen går ner i smörjgropen.',
   varvet: 'Varvet. Ett träbåtsvarv vid vattnet: genom båthuset, ut på bryggan, upp för slipen, under skutan i varvshallen och bort genom segelloftet. Genvägen går över flytbryggan, och den är både smal och gungig.',
-  lagret: 'Leksakslagret. Breda gångar utan påkörningsskydd, där pallställen är kanterna. Ett hopp från en körbrygga, en tom kartong att köra igenom och en genväg genom ett tomt fack under truckens pall.',
+  lagret: 'Ett varuhuslager före leverans: pallgången, containern med hoppet, packhallen under rullbanan, plocklagret, returerna och truckrummet.',
   spokstaden: 'En övergiven gruvstad: huvudgatan, saloonen, den timrade gruvan med räls, hoppet ut i ravinen, stallet och smedjan.',
   kryssaren: 'En gammal ångare i låg sol: promenaddäcket under livbåtarna, hoppet från lastluckan, matsalen, byssan, maskinrummet och hyttkorridoren.',
   tradgarden: 'Trädgården. Palmhuset på riktigt kuperad mark: uppför slänten till den höga terrassen, ner i hålvägen och under stenbron, och sedan över samma bro ett halvt varv senare. Två doserade kurvor och låga häckar i svängarna.',
