@@ -103,6 +103,8 @@ class Batch {
   }
 
   flush(scene) {
+    const lost = [...new Set([...this.lists.keys()].map((k) => k.split('@')[0]))].filter((k) => !this.materials[k]);
+    if (lost.length) throw new Error(`Banan saknar material: ${lost.join(', ')}`);
     for (const [key, list] of this.lists) {
       if (!list.length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(list), this.materials[key.split('@')[0]]()); // 'paint@3': egen del av banan, så att det som ligger utanför bild inte ritas

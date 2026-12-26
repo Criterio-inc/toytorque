@@ -10,6 +10,7 @@ import { buildLevel } from '../src/level/levelBuilder.js';
 import { buildTrackData } from '../src/track/track.js';
 import { kitchen } from '../src/level/kitchen.js';
 import { vaningen } from '../src/level/vaningen.js';
+import { saluhallen } from '../src/level/saluhallen.js';
 import { framed } from '../src/level/roadside.js';
 import { lagret } from '../src/level/lagret.js';
 import { spokstaden } from '../src/level/spokstaden.js';
@@ -95,7 +96,7 @@ function run(world, car, seconds, ctrl) {
   return { minUp };
 }
 
-const ALL_LEVELS = [kitchen, vaningen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const ALL_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 // Kurs (gir) ur rotationen och glidvinkel ur farten, i markplanet
 function headingOf(car) {
   const r = car.body.rotation();
@@ -492,7 +493,7 @@ if (!only || only === 'stabilitet') {
 }
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
-const FIELD_LEVELS = [kitchen, vaningen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+const FIELD_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
 let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt
@@ -509,7 +510,7 @@ for (const level of FIELD_LEVELS) {
   });
   const vehicles = cars.map((c) => c.v);
   let resets = 0, t = 0, upside = 0, overtakes = 0;
-  const resetBy = {};
+  const resetBy = {}, resetAt = [];
   let lastOrder = cars.map((c) => c.racer.position).join();
   for (; t < 200 && !cars.every((c) => c.racer.finished); t += STEP) {
     for (const c of cars) c.v.update(STEP, race.canDrive ? c.ai.controls(c.v, STEP, vehicles) : { throttle: 0, steer: 0 });
@@ -523,7 +524,7 @@ for (const level of FIELD_LEVELS) {
       if (p.y < -2 || Math.abs(p.x) > lvl.half || Math.abs(p.z) > lvl.half || c.racer.stuckTime > 4 || c.racer.fell) {
         resets++;
         const k = c.v.def.id.replace(/-\d+$/, '');
-        resetBy[k] = (resetBy[k] || 0) + 1;
+        resetBy[k] = (resetBy[k] || 0) + 1; resetAt.push(`${p.x.toFixed(0)},${p.z.toFixed(0)}${c.racer.fell ? ' i glappet' : ''}`);
         const rp = race.respawnPose(c.racer);
         c.v.place({ ...rp, y: rp.y + 0.2 });
         race.resyncRacer(c.racer);
@@ -536,7 +537,7 @@ for (const level of FIELD_LEVELS) {
   const spread = times.length > 1 ? times[times.length - 1] - times[0] : 0;
   fieldResets += resets; fieldRuns++;
   check(`Fält 8 bilar ${level.name}`, done === 8 && resets <= 10 && upside < 120 * 8,
-    `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}, bilsteg upp-och-ner ${upside}`);
+    `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')}; vid ${[...new Set(resetAt)].join(' | ')})` : ''}, bilsteg upp-och-ner ${upside}`);
 }
 
 // 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet. Läget

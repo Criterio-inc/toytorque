@@ -121,7 +121,7 @@ export function crate(F, r, w, h, d, x, y, z, { col = 0xb08a58, slats = 3, fill 
 // Ihopkört klot i högar: frukt, bollar, nystan. top = backens kant
 export const heap = (cols, R = 0.045, key = 'ceramic', up = 1) => (F, r, w, d, top) => {
   const nx = Math.max(1, Math.floor(w / (R * 1.9))), nz = Math.max(1, Math.floor(d / (R * 1.9)));
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u = (i + 0.5) / nx * 2 - 1, v = (j + 0.5) / nz * 2 - 1, q = R * (0.9 + r() * 0.2); F.add(key, new THREE.SphereGeometry(q, 9, 7).translate(u * w / 2 * 0.94 + (r() - 0.5) * R * 0.5, top - R * 0.5 + (1 - u * u) * (1 - v * v) * R * 1.8 * up + r() * R * 0.4, v * d / 2 * 0.94), shade(pick(r, cols), 0.8 + r() * 0.35)); }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u = (i + 0.5) / nx * 2 - 1, v = (j + 0.5) / nz * 2 - 1, q = R * (0.9 + r() * 0.2); F.add(key, new THREE.SphereGeometry(q, 8, 6).translate(u * w / 2 * 0.94 + (r() - 0.5) * R * 0.5, top - R * 0.5 + (1 - u * u) * (1 - v * v) * R * 1.8 * up + r() * R * 0.4, v * d / 2 * 0.94), shade(pick(r, cols), 0.8 + r() * 0.35)); }
 };
 export const barrel = ({ R = 0.29, h = 0.86, col = 0x8a6238, hoop = 0x4a4744, over = null } = {}) => ({ w: R * 2, d: R * 2, h, draw(F, r) {
   const bulge = (t) => R * (0.84 + 0.16 * Math.sin(PI * t)), n = 18;
