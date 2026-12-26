@@ -27,7 +27,7 @@ const rockMaps = () => cached('klippa', () => {
 // Packad sand med småsten. spår: hjulspår längs x
 const sandMaps = (ruts) => cached('sand' + ruts, () => {
   const S = 1024, r = rng(811 + ruts), n = valueNoise(S, S, 7, 5, r), f = valueNoise(S, S, 170, 2, r), st = streaks(S, 812, 26, 4), G = new Float32Array(S * S); for (let q = 0; q < 700; q++) { const px = r() * S, py = r() * S, R = 1.5 + r() * r() * 7; for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const d = Math.hypot(x, y) / R; if (d < 1) G[((Math.round(py + y) + S) % S) * S + ((Math.round(px + x) + S) % S)] = Math.sqrt(1 - d * d); } }
-  return build(S, 2.6, (x, y, i) => { const s = ruts ? (st[i] - 0.5) * 0.5 : 0, k = 0.5 + (n[i] - 0.5) * 0.22 + (f[i] - 0.5) * 0.12 + s * 0.24 + G[i] * 0.07; return [0.5 + (n[i] - 0.5) * 0.4 + s + G[i] * 0.4 + (f[i] - 0.5) * 0.1, k * 1.01, k, k * 0.97, 0.85]; });
+  return build(S, 2.6, (x, y, i) => { const s = ruts ? (st[i] - 0.5) * 0.5 : 0, k = 0.5 + (n[i] - 0.5) * 0.22 + (f[i] - 0.5) * 0.12 + s * 0.5 + G[i] * 0.1; return [0.5 + (n[i] - 0.5) * 0.4 + s + G[i] * 0.4 + (f[i] - 0.5) * 0.1, k * 1.01, k, k * 0.97, 0.85]; });
 });
 const strata = 'c *= 2.0; { float b = vW.y * 1.0 + big.g * 0.8 + mid.r * 0.14; c *= mix(vec3(0.74, 0.62, 0.58), vec3(1.2, 1.08, 0.94), smoothstep(-0.9, 1.1, sin(b * 4.3) + 0.6 * sin(b * 11.7 + 1.0))); }';
 const MATERIALS = {
@@ -35,12 +35,12 @@ const MATERIALS = {
   klippa: () => cached('m_klippa', () => surface('klippa', rockMaps(), { metres: 1.8, relief: 1.5, roughness: 0.95, envMapIntensity: 0.7, color: strata, ...two })), berg: () => cached('m_berg', () => surface('berg', rockMaps(), { metres: 1.4, relief: 1.9, roughness: 0.9, envMapIntensity: 0.6, color: 'c *= 2.0; c *= 0.8 + big.g * 0.4;' })),
   sand: () => cached('m_sand', () => surface('oken', sandMaps(0), { metres: 2.1, relief: 1.0, roughness: 0.97, envMapIntensity: 0.7, color: 'c *= 2.0; c *= 0.82 + big.g * 0.36;' })), grus: () => cached('m_grus', () => surface('gruvgrus', sandMaps(0), { metres: 1.1, relief: 1.6, roughness: 0.95, color: 'c *= 2.0; c *= 0.78 + big.g * 0.44;' })),
   gras: () => cached('m_gras', () => std({ roughness: 0.95, ...two })), halm: () => cached('m_halm', () => surface('halm', weaveMaps(), { metres: 0.11, relief: 1.8, roughness: 0.98, envMapIntensity: 0.5, color: 'c *= 2.0; c *= 0.62 + mid.g * 0.7;' })), lader: () => cached('m_lader', () => std({ roughness: 0.55, ...two })), rost: () => cached('m_vrost', () => surface('vagnsrost', rockMaps(), { metres: 0.7, relief: 0.5, roughness: 0.75, metalness: 0.35, color: 'c *= 2.0; c = mix(c, vec3(0.34, 0.15, 0.07) * (0.6 + t.a), smoothstep(0.35, 0.8, t.a) * 0.6);', ...two })),
-  steel: () => cached('m_jarn', () => std({ roughness: 0.42, metalness: 0.75, ...two })), spegel: () => std({ roughness: 0.06, metalness: 0.9, envMapIntensity: 1.2 }), roadfilt: () => std({ roughness: 1 }), spoke: () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+  nitat: () => cached('m_nitjarn', () => std({ roughness: 0.6, metalness: 0.4 })), steel: () => cached('m_jarn', () => std({ roughness: 0.42, metalness: 0.75, ...two })), spegel: () => std({ roughness: 0.06, metalness: 0.9, envMapIntensity: 1.2 }), roadfilt: () => std({ roughness: 1 }), spoke: () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
   litcloth: () => cached('m_vskarm', () => { const m = surface('vskarm', weaveMaps(), { metres: 0.1, relief: 0.6, roughness: 0.95, ...two }); m.emissive = new THREE.Color(0xffc27a); m.emissiveIntensity = 0.5; return m; }),
-  roadsand: () => cached('m_vagsand', () => surface('vagsand', sandMaps(1), { metres: 1.5, tri: false, swap: true, relief: 1.1, roughness: 0.95, offset: -3, envMapIntensity: 0.7, color: 'c *= 2.0; c *= 0.86 + big.g * 0.28;' })), roadlong: SITE.planklong,
+  roadsand: () => cached('m_vagsand', () => surface('vagsand', sandMaps(1), { metres: 1.5, tri: false, swap: true, relief: 2.0, roughness: 0.95, offset: -3, envMapIntensity: 0.7, color: 'c *= 2.0; c *= 0.86 + big.g * 0.28;' })), roadlong: SITE.planklong,
   roadmat: () => cached('m_bankmatta', () => surface('bankmatta', weaveMaps(), { metres: 0.2, relief: 1.2, roughness: 0.97, offset: -4, envMapIntensity: 0.45, color: 'c *= 2.0; c *= 0.8 + mid.g * 0.34;' })),
 };
-const ROAD = { gata: ['roadsand', 0xcca074], saloon: ['roadlong', 0xb08050], gruva: ['roadsand', 0x9a7a60], ravin: ['roadsand', 0xd08a58], stall: ['roadsand', 0xc8a468], smedja: ['roadsand', 0x8a7464], bank: ['roadmat', 0x6a2420] };
+const ROAD = { gata: ['roadsand', 0xb09070], saloon: ['roadlong', 0x94785a], gruva: ['roadsand', 0x7e7064], ravin: ['roadsand', 0xb4805c], stall: ['roadsand', 0xa28c68], smedja: ['roadsand', 0x746860], bank: ['roadmat', 0x542422] };
 const LINE = { saloon: [[0.08, 0.08, 0x4a2a18]], bank: [[0.1, 0.07, 0xc8a050]] };
 
 export function buildSpokstaden({ scene, world, RAPIER, track, night }) {
@@ -50,11 +50,11 @@ export function buildSpokstaden({ scene, world, RAPIER, track, night }) {
   layRoad(C, track, (room, i, T) => Math.abs(T.pts[i].y) < 0.012 && { key: ROAD[room.id][0], col: ROAD[room.id][1] });
   layBorder(C, track, (room) => LINE[room.id]);
   street(C, night); gorge(C, R.ravin); trestle(C, track, K.ramp, K.NZ); forge(C, K.forge);
-  const near = (p, x, z, d) => Math.hypot(p[0] - x, p[1] - z) < d, S = track.shortcuts[0].path;
-  timberSets(C, track, mine, (x, z) => near(K.door.mine, x, z, 0.9) || x < 9.4 || S.pts.some((q) => mine(q.x, q.z) && Math.hypot(q.x - x, q.z - z) < 2.2 && z > -2.6)); rails(C, track, (x, z) => mine(x, z) || (z < -11 && x > K.ramp.lip && x < 9));
+  const near = (p, x, z, d) => Math.hypot(p[0] - x, p[1] - z) < d, via = track.shortcuts?.[0]?.path.pts || [];
+  timberSets(C, track, mine, (x, z) => near(K.door.mine, x, z, 0.9) || x < 9.4 || via.some((q) => mine(q.x, q.z) && Math.hypot(q.x - x, q.z - z) < 2.2 && z > -2.6)); rails(C, track, (x, z) => mine(x, z) || (z < -11 && x > K.ramp.lip && x < 9));
   if (C.B) { for (const room of ROOMS) for (const l of room.lamps) lampFor(C, l, room); ceilings(C, R); desert(C, night); grass(C, track, R); }
   fillWalls(C, track, I.WALLS, { seed: 71, t: 0.24 });
-  fillEdges(C, track, I.EDGES, { seed: 58, gap: 0.08 });
+  fillEdges(C, track, I.EDGES, { seed: 59, gap: 0.08 });
   guardEdges(C, track);
   hangWalls(C, walls, I.hangings(night), rng(19), { t: 0.24, every: 0.9 });
   C.B?.flush(C.scene);
@@ -94,7 +94,7 @@ function street(C, night) {
 }
 function gorge(C, r) {
   solid(C, 6.5, 2.5, 0.1, 1.5, 2.5, -17, 0, 0.2); const H = 8.6, w = { depth: 0.8 }, d = K.NZ, a = [d - 2.1, d + 2.1]; if (!C.B) return;
-  cliff(C, r.x1, r.z0 + 0.05, r.x0, r.z0 + 0.05, H, { ...w, seed: 3 }); cliff(C, r.x0, r.z1 - 0.1, r.x1, r.z1 - 0.1, H, { ...w, seed: 5 }); cliff(C, r.x1 - 0.12, r.z1, r.x1 - 0.12, a[1], H, { ...w, seed: 7, depth: 0.5 }); cliff(C, r.x1 - 0.12, a[0], r.x1 - 0.12, r.z0, H, { ...w, seed: 8, depth: 0.5 }); cliff(C, r.x1 - 0.12, a[1], r.x1 - 0.12, a[0], H - 3.5, { ...w, seed: 9, depth: 0.5, y0: 3.5, lean: 0.08 });
+  cliff(C, r.x0, r.z0 + 0.05, r.x1, r.z0 + 0.05, H, { ...w, seed: 3 }); cliff(C, r.x1, r.z1 - 0.1, r.x0, r.z1 - 0.1, H, { ...w, seed: 5 }); cliff(C, r.x1 - 0.12, a[1], r.x1 - 0.12, r.z1, H, { ...w, seed: 7, depth: 0.5 }); cliff(C, r.x1 - 0.12, r.z0, r.x1 - 0.12, a[0], H, { ...w, seed: 8, depth: 0.5 }); cliff(C, r.x1 - 0.12, a[0], r.x1 - 0.12, a[1], H - 3.5, { ...w, seed: 9, depth: 0.5, y0: 3.5, lean: 0.08 });
   // Mot stallet: klippan slutar i gavelns brädor
   const door = C.doors.find((o) => o.wall.along === 'z' && Math.abs(o.wall.c - r.x0) < 0.1), q = rng(6); for (let k = 0; k < 60; k++) { const z = r.z0 + (k + 0.5) * 0.2, y0 = door && Math.abs(z - door.at) < door.w / 2 + 0.05 ? door.h : 0, top = 4.4 + 3.4 * (1 - Math.abs(z + 11) / 6); C.B.add('wood', box(0.05, top - y0, 0.193, r.x0 + 0.15, (top + y0) / 2, z), shade(0x8a4a34, 0.72 + q() * 0.42)); } for (const s of [-1, 1]) C.B.add('wood', box(0.5, 0.16, 7.1, 0, 0, 0).rotateX(s * Math.atan2(3.4, 6)).translate(r.x0 + 0.3, 6.1 + 0.1, -11 + s * 3), rgb(0x4e3826)); C.B.add('wood', box(0.08, 1.2, 1.1, r.x0 + 0.17, 5.3, -11), rgb(0x2e2018));
 }
@@ -115,8 +115,7 @@ function lampFor(C, l, room) {
 function ceilings(C, R) {
   const add = (k, g, c) => C.B.add(k, g, c), r = rng(27), beams = (room, n, along, y, col) => { for (let k = 0; k <= n; k++) { const u = k / n; if (along) add('wood', box(room.x1 - room.x0, 0.2, 0.18, (room.x0 + room.x1) / 2, y, room.z0 + 0.1 + u * (room.z1 - room.z0 - 0.2), 1, 0.014), shade(col, 0.85 + r() * 0.3)); else add('wood', box(0.18, 0.2, room.z1 - room.z0, room.x0 + 0.1 + u * (room.x1 - room.x0 - 0.2), y, (room.z0 + room.z1) / 2, 1, 0.014), shade(col, 0.85 + r() * 0.3)); } };
   beams(R.saloon, 6, 0, R.saloon.H - 0.1, 0x4a3020); beams(R.stall, 8, 0, R.stall.H - 0.1, 0x5a4028); beams(R.smedja, 6, 1, R.smedja.H - 0.1, 0x3a2c22);
-  for (let k = 0; k < 11; k++) { const x = -22 + k * 1.7, z = -16.4 + (k * 7 % 10); add('halm', box(1.5, 0.2, 1.3, x, R.stall.H - 0.28, z, 1, 0.08), rgb(0xc8a048)); } // hö på loftet
-  for (const [a, b, c, d, s] of [[8.12, 1.9, 8.12, -16.9, 21], [8.2, -16.88, 23.4, -16.88, 22], [23.38, -16.9, 23.38, 1.9, 23]]) if (s !== 21) cliff(C, a, b, c, d, R.gruva.H, { seed: s, depth: 0.42, col: 0x80604c, lean: -0.04, key: 'berg' }); cliff(C, 14.7, 1.86, 23.4, 1.86, R.gruva.H, { seed: 24, depth: 0.35, col: 0x80604c, lean: -0.04, key: 'berg' });
-  for (let k = 0; k < 60; k++) { const x = 8.6 + r() * 14.4, z = -16.4 + r() * 18; add('berg', new THREE.IcosahedronGeometry(0.35 + r() * 0.4, 1).scale(1.3, 0.5, 1.2).translate(x, R.gruva.H + 0.05, z), shade(0x6a5040, 0.7 + r() * 0.4)); }
+  for (const [a, b, c, d, s] of [[8.12, 1.9, 8.12, -16.9, 21], [8.2, -16.88, 23.4, -16.88, 22], [23.38, -16.9, 23.38, 1.9, 23]]) if (s !== 21) cliff(C, a, b, c, d, R.gruva.H, { seed: s, depth: 0.42, col: 0x7a6a5e, lean: -0.04, key: 'berg' }); cliff(C, 23.4, 1.86, 14.7, 1.86, R.gruva.H, { seed: 24, depth: 0.35, col: 0x7a6a5e, lean: -0.04, key: 'berg' });
+  for (let k = 0; k < 60; k++) { const x = 8.6 + r() * 14.4, z = -16.4 + r() * 18; add('berg', new THREE.IcosahedronGeometry(0.35 + r() * 0.4, 1).scale(1.3, 0.5, 1.2).translate(x, R.gruva.H + 0.05, z), shade(0x625850, 0.7 + r() * 0.4)); }
 
 }

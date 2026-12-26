@@ -1,74 +1,15 @@
 import * as THREE from 'three';
-import { rng, softBox } from './artKit.js';
+import { softBox } from './artKit.js';
 import { rgb } from './roomKit.js';
 import { printPlane } from './lagretAtlas.js';
-import { MATERIALS } from './lagretSurface.js';
 
 // ---------------------------------------------------------------------------
-// Godset i Lagret. Varje sorts last byggs en gång som mall och stämplas sedan
-// ut på sina platser: hallen rymmer över tusen pallar, och då måste varje hörn
-// ta så lite plats som möjligt (28 byte i stället för 44) och varje ställrad
-// gå att hoppa över när den ligger utanför bild.
+// Godset i Lagret: kartonger med tryck och tejp, pallar och de laster som står
+// på dem. T är en möbelram eller bunt med add(material, geometri, färg).
 // ---------------------------------------------------------------------------
 
 const KRAFT = [0xb58c5c, 0xa87e50, 0xbf976a, 0xad8658], TOYS = [0x2b5c8c, 0xb63c2c, 0xd39a2e, 0x467a4e, 0x6b4a86], CRATE = [0x2e5f96, 0x3d7d55, 0x9a9c9c, 0xb5452f];
 const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-
-export class Template {
-  constructor(shade = null) { this.parts = {}; this.shade = shade; }
-
-  // foot: hur mörk undersidan blir, så att springorna mellan lådorna syns
-  add(key, g, col = [1, 1, 1], foot = 1) {
-    const p = this.parts[key] ||= { P: [], N: [], U: [], C: [], I: [] }, a = g.attributes, n = a.position.count, base = p.P.length / 3;
-    let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = a.position.getY(i); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const du = (base * 0.0137) % 1, dv = (base * 0.0271) % 1, slip = key !== 'print';
-    for (let i = 0; i < n; i++) {
-      const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i), k = (foot + (1 - foot) * Math.min(1, (y - y0) / Math.max(0.01, y1 - y0) * 2.5)) * (this.shade ? this.shade(x, y, z) : 1);
-      p.P.push(x, y, z); p.N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); p.U.push(a.uv.getX(i) + (slip ? du : 0), a.uv.getY(i) + (slip ? dv : 0)); p.C.push(col[0] * k, col[1] * k, col[2] * k);
-    }
-    if (g.index) for (let i = 0; i < g.index.count; i++) p.I.push(base + g.index.getX(i)); else for (let i = 0; i < n; i++) p.I.push(base + i);
-    return this;
-  }
-
-  // En lös del som eget nät (kartongerna som går att putta på)
-  mesh(key) { const s = new Stamps(); s.put('x', { parts: { [key]: this.parts[key] } }, 0, 0, 0, 0); return s.build('x', key); }
-}
-
-const NO_CAST = new Set(['print', 'film']);
-export class Stamps {
-  constructor() { this.jobs = new Map(); }
-  put(chunk, T, x, y, z, rot, tone = 1) { for (const key of Object.keys(T.parts)) { const id = key + '@' + chunk; if (!this.jobs.has(id)) this.jobs.set(id, []); this.jobs.get(id).push([T.parts[key], x, y, z, rot, tone]); } }
-
-  build(chunk, key) {
-    const jobs = this.jobs.get(key + '@' + chunk); let nv = 0, ni = 0;
-    for (const [p] of jobs) { nv += p.P.length / 3; ni += p.I.length; }
-    const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), U = new Float32Array(nv * 2), C = new Uint8Array(nv * 4), I = new Uint32Array(ni);
-    let v = 0, o = 0;
-    for (const [p, x, y, z, rot, tone] of jobs) {
-      const c = Math.cos(rot), s = Math.sin(rot), n = p.P.length / 3;
-      for (let i = 0; i < n; i++) {
-        const a = i * 3, b = (v + i) * 3, d = (v + i) * 4, px = p.P[a], pz = p.P[a + 2], nx = p.N[a], nz = p.N[a + 2];
-        P[b] = x + px * c + pz * s; P[b + 1] = y + p.P[a + 1]; P[b + 2] = z - px * s + pz * c;
-        N[d] = (nx * c + nz * s) * 127; N[d + 1] = p.N[a + 1] * 127; N[d + 2] = (nz * c - nx * s) * 127;
-        for (let k = 0; k < 3; k++) C[d + k] = Math.min(255, p.C[a + k] * tone * 255);
-        C[d + 3] = 255; U[(v + i) * 2] = p.U[i * 2]; U[(v + i) * 2 + 1] = p.U[i * 2 + 1];
-      }
-      for (let i = 0; i < p.I.length; i++) I[o + i] = p.I[i] + v;
-      v += n; o += p.I.length;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
-    const m = new THREE.Mesh(g, MATERIALS[key]());
-    m.castShadow = !NO_CAST.has(key); m.receiveShadow = true; m.name = 'gods-' + key; if (key === 'film') m.renderOrder = 2;
-    return m;
-  }
-
-  flush(scene) { for (const id of this.jobs.keys()) { const [key, chunk] = id.split('@'); scene.add(this.build(chunk, key)); } this.jobs.clear(); }
-}
-
-// ===========================================================================
-// Delarna
-// ===========================================================================
 
 const FACE = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]];
 // Tryck på en lådas sida. u, v: läge på sidan från mitten
@@ -154,14 +95,6 @@ const KINDS = {
     for (let i = 0; i < nx; i++) for (let j = 0; j < 2; j++) { const x = -W / 2 + ((i + 0.5) * W) / nx, z = D / 2 - R - 0.02 - j * R * 2.1, H = h * (0.92 + r() * 0.1); T.add('plastic', new THREE.CylinderGeometry(R, R, H, near ? 18 : 10).translate(x, PH + H / 2, z), c, 0.7); T.add('plastic', new THREE.CylinderGeometry(R * 0.25, R * 0.25, 0.004, 10).translate(x, PH + H + 0.002, z), rgb(0x3a2c1f)); }
   },
 };
-const MIX = ['grid', 'toys', 'flat', 'grid', 'crates', 'tall', 'grid', 'toys', 'flat', 'rolls'];
-
-// Alla mallar: [liten pall eller stor pall][nära eller långt upp] → lista
-export function loadLibrary() {
-  const out = {};
-  for (const [size, W, D] of [['s', 0.8, 1.2], ['b', 1.2, 1.0]]) for (const near of [true, false]) out[size + (near ? 1 : 0)] = MIX.map((k, i) => {
-    const r = rng(i * 31 + (size === 'b' ? 7 : 3)), T = new Template((x, y, z) => 0.42 + 0.58 * Math.min(1, Math.max(0, (z + D / 2) / D) * 1.5)); // mörkare inåt stället
-    pallet(T, W, D, r, near); KINDS[k](T, r, W - 0.02, D - 0.02, near); return T;
-  });
-  return out;
-}
+export const MIX = ['grid', 'toys', 'flat', 'grid', 'crates', 'tall', 'grid', 'toys', 'flat', 'rolls'];
+// En pall med last. y är pallens underkant, bredd W och djup D
+export function load(T, r, W, D, { y = 0, kind = pick(MIX, r), near = true } = {}) { const Q = { add: (k, g, c = [1, 1, 1]) => T.add(k, g.translate(0, y, 0), c) }; pallet(Q, W, D, r, near); KINDS[kind](Q, r, W - 0.03, D - 0.02, near); }
