@@ -67,7 +67,7 @@ export const vaningen = {
     elevation: [{ at: [KEYS.jump.up, HZ], y: 0 }, { at: [KEYS.jump.lip, HZ], y: 0.44, linear: true }, { at: [KEYS.jump.land, HZ], y: 0.36, linear: true }, { at: [KEYS.jump.down, HZ], y: 0, linear: true }],
     gaps: [{ from: [KEYS.jump.lip, HZ], to: [KEYS.jump.land, HZ] }],
     airZones: [{ from: [KEYS.jump.up, HZ], to: [KEYS.jump.down, HZ] }],
-    shortcuts: [{ from: [LX, -9.4], to: [WX, 8.2], via: [[LX, 5.2], [WX + 0.4, 5.2]], r: 3.4, roadHalf: 1.35, ai: 0.25, merge: 5 }],
+    shortcuts: [{ from: [LX, -9.4], to: [WX, 8.2], via: [[LX, 5.2], [WX + 0.4, 5.2]], r: 3.4, roadHalf: 1.35, ai: 0.25, freeRoam: true }],
   },
   statics: [],
   props: [

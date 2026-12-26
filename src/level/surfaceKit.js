@@ -46,7 +46,7 @@ export function surface(key, maps, { metres = 1, tri = true, turn = false, relie
     s.uniforms.tCol = { value: maps[0] }; s.uniforms.tNor = { value: maps[1] }; s.uniforms.tPatch = { value: patchMap() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vNw; varying vec2 vS;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = mat3(modelMatrix) * objectNormal; vS = uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vNw; varying vec2 vS; uniform sampler2D tCol, tNor, tPatch; vec4 gN; vec3 gT, gB; float gK = 1.0;' + head)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vNw; varying vec2 vS; uniform sampler2D tCol, tNor, tPatch; vec4 gN, gM; vec3 gT, gB; float gK = 1.0;' + head)
       .replace('#include <map_fragment>', `
         { vec2 at; vec3 an = abs(vNw);
           ${tri ? `
@@ -59,7 +59,7 @@ export function surface(key, maps, { metres = 1, tri = true, turn = false, relie
           ${turn ? 'at = vec2(at.x + at.y, at.y - at.x) * 0.70711; { vec3 a = gT; gT = (a + gB) * 0.70711; gB = (gB - a) * 0.70711; }' : ''}
           vec4 t = texture2D(tCol, at / ${metres.toFixed(3)}); gN = texture2D(tNor, at / ${metres.toFixed(3)}); gN.xy = gN.xy * 2.0 - 1.0;
           vec4 big = texture2D(tPatch, vW.xz / 7.3 + vW.y * 0.23), mid = texture2D(tPatch, vW.zx / 1.27 + vW.y * 0.61 + 0.37);
-          vec3 c = t.rgb;
+          gM = mid; vec3 c = t.rgb;
           ${color}
           diffuseColor.rgb *= c; }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(${rough}, 0.04, 1.0);`)

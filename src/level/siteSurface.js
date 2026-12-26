@@ -23,7 +23,7 @@ const brickMaps = () => cached('brick', () => {
   });
 });
 // Slät gjuten betong med porer, 2,4 m per upprepning
-const concreteMaps = () => cached('concrete', () => {
+export const concreteMaps = () => cached('concrete', () => {
   const S = 1024, r = rng(311), n = valueNoise(S, S, 6, 5, r), f = valueNoise(S, S, 160, 2, r), P = Array.from({ length: 260 }, () => [r() * S, r() * S, 1 + r() * r() * 5]), pit = new Float32Array(S * S);
   for (const [px, py, R] of P) for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const d = Math.hypot(x, y) / R; if (d < 1) pit[wrap(Math.round(py + y), S) * S + wrap(Math.round(px + x), S)] = 1 - d * d; }
   return build(S, 1.7, (x, y, i) => { const k = 0.5 + (n[i] - 0.5) * 0.26 + (f[i] - 0.5) * 0.07 - pit[i] * 0.2; return [0.7 + (f[i] - 0.5) * 0.35 - pit[i] * 0.6, k, k * 0.99, k * 0.96, 0.4 + n[i] * 0.35]; });
@@ -68,13 +68,13 @@ const checkMaps = (key, A, B, seed) => cached('check' + key, () => {
 
 const dirt = 'c *= 2.0; c *= 0.82 + mid.g * 0.36; c *= 0.9 + big.g * 0.2;';
 const foot = ' c = mix(c, c * vec3(0.6, 0.55, 0.48), smoothstep(0.55, 0.0, vW.y) * (0.25 + mid.b * 0.5));'; // smuts nertill på väggar
-export const checkMaterial = (key, A, B, seed, { tile = 0.4, wet = 0 } = {}) => () => cached('m_check' + key, () => surface('check' + key, checkMaps(key, A, B, seed), { metres: tile * 4, relief: 0.7, roughness: 0.4, offset: -3, rough: wet ? `mix(gN.a, 0.06, smoothstep(${(0.62 - wet * 0.4).toFixed(2)}, 0.75, mid.b))` : 'gN.a', color: 'c *= 0.84 + mid.g * 0.3; c = mix(c, c * vec3(0.7, 0.63, 0.55), smoothstep(0.5, 0.85, mid.b) * 0.4);' }));
+export const checkMaterial = (key, A, B, seed, { tile = 0.4, wet = 0 } = {}) => () => cached('m_check' + key, () => surface('check' + key, checkMaps(key, A, B, seed), { metres: tile * 4, relief: 0.7, roughness: 0.4, offset: -3, rough: wet ? `mix(gN.a, 0.06, smoothstep(${(0.62 - wet * 0.4).toFixed(2)}, 0.75, gM.b))` : 'gN.a', color: 'c *= 0.84 + mid.g * 0.3; c = mix(c, c * vec3(0.7, 0.63, 0.55), smoothstep(0.5, 0.85, mid.b) * 0.4);' }));
 export const SITE = {
   brick: () => cached('m_brick', () => surface('tegel', brickMaps(), { metres: 2, relief: 0.8, roughness: 0.9, color: dirt + foot })),
   concrete: () => cached('m_conc', () => surface('betong', concreteMaps(), { metres: 2.4, relief: 0.6, roughness: 0.85, color: dirt })),
   concwall: () => cached('m_concw', () => surface('betongvagg', concreteMaps(), { metres: 2.4, relief: 0.6, roughness: 0.9, color: dirt + foot })),
   render: () => cached('m_render', () => surface('puts', plasterMaps(), { metres: 0.8, relief: 0.6, roughness: 0.95, color: dirt + foot + ' c = mix(c, c * 0.78, smoothstep(0.62, 0.8, big.b) * 0.7);' })),
-  cobble: () => cached('m_cobble', () => surface('gatsten', cobbleMaps(), { metres: 1.44, relief: 1.1, roughness: 0.7, offset: -3, rough: 'mix(gN.a, 0.1, smoothstep(0.42, 0.7, mid.b) * 0.8)', envMapIntensity: 1.2, color: 'c *= 2.0; c *= 0.76 + mid.g * 0.44; c = mix(c, c * 0.6, smoothstep(0.42, 0.7, mid.b) * 0.7);' })),
+  cobble: () => cached('m_cobble', () => surface('gatsten', cobbleMaps(), { metres: 1.44, relief: 1.1, roughness: 0.7, offset: -3, rough: 'mix(gN.a, 0.1, smoothstep(0.42, 0.7, gM.b) * 0.8)', envMapIntensity: 1.2, color: 'c *= 2.0; c *= 0.76 + mid.g * 0.44; c = mix(c, c * 0.6, smoothstep(0.42, 0.7, mid.b) * 0.7);' })),
   slab: () => cached('m_slab', () => surface('stenplatta', slabMaps(2), { metres: 1.6, relief: 0.7, roughness: 0.7, rough: 'gN.a + 0.2', color: dirt })),
   plank: () => cached('m_plank', () => surface('plank', plankMaps(), { metres: 1.12, tri: false, relief: 0.9, roughness: 0.8, offset: -2, color: dirt })),
   plankwall: () => cached('m_plankw', () => surface('plankvagg', plankMaps(), { metres: 1.12, tri: false, relief: 0.9, roughness: 0.85, color: dirt + foot })),

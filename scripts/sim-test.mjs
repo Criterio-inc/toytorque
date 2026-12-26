@@ -11,6 +11,8 @@ import { buildTrackData } from '../src/track/track.js';
 import { kitchen } from '../src/level/kitchen.js';
 import { vaningen } from '../src/level/vaningen.js';
 import { saluhallen } from '../src/level/saluhallen.js';
+import { ormen } from '../src/level/ormen.js';
+import { granden } from '../src/level/granden.js';
 import { framed } from '../src/level/roadside.js';
 import { lagret } from '../src/level/lagret.js';
 import { spokstaden } from '../src/level/spokstaden.js';
@@ -96,7 +98,7 @@ function run(world, car, seconds, ctrl) {
   return { minUp };
 }
 
-const ALL_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const ALL_LEVELS = [kitchen, vaningen, saluhallen, ormen, granden, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 // Kurs (gir) ur rotationen och glidvinkel ur farten, i markplanet
 function headingOf(car) {
   const r = car.body.rotation();
@@ -493,7 +495,7 @@ if (!only || only === 'stabilitet') {
 }
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
-const FIELD_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+const FIELD_LEVELS = [kitchen, vaningen, saluhallen, ormen, granden, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
 let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt

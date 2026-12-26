@@ -129,6 +129,19 @@ export function fillEdges(C, track, items, { seed = 7, gap = 0.1, slack = 0.03, 
   }
 }
 
+// Bård längs vägens båda kanter: pick(rum) ger [[in från kanten, bredd, färg, material?]] eller null
+export function layBorder(C, track, pick) {
+  if (!C.B) return;
+  for (let i = 0; i < track.N; i++) {
+    const j = (i + 1) % track.N, a = track.pts[i], b = track.pts[j]; if (a.y > 0.012 || b.y > 0.012) continue;
+    const room = roomAt(C.rooms, a.x, a.z), list = room && pick(room); if (!list) continue;
+    for (const s of [-1, 1]) for (const [inset, w, c, key = 'floor'] of list) {
+      const o = track.roadHalf - inset, n0 = track.normals[i], n1 = track.normals[j], at = (p, n, q) => [p.x + n.x * q * s, 0.0105, p.z + n.z * q * s], g = new THREE.BufferGeometry(), A = at(a, n0, o - w / 2), B = at(a, n0, o + w / 2), D = at(b, n1, o + w / 2), E = at(b, n1, o - w / 2);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(s > 0 ? [...B, ...A, ...E, ...B, ...E, ...D] : [...A, ...B, ...E, ...B, ...D, ...E], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 18 }, (_, k) => (k % 3 === 1 ? 1 : 0)), 3)); C.B.add(key, g, rgb(c));
+    }
+  }
+}
+
 // En jämn sida framför sakerna: utan den hugger däcken i varje skarv
 export function guardEdges(C, track, { h = 0.3, reach = 0.35 } = {}) {
   if (!C.world) return;
