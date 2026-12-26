@@ -50,7 +50,7 @@ function gate(C, F, d, w) {
   F.add('slab', new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -D / 2), st);
   for (const q of [-1, 1]) F.box('slab', 0.48, top, D, q * (R + 0.24), top / 2, 0, st);
   for (const q of [-1, 1]) for (let k = 0; k <= 12; k++) { const a = PI * k / 12, x = Math.cos(a) * (R + 0.1), y = y0 + Math.sin(a) * (top - y0 - 0.02); if (y < top + 0.1) F.add('slab', box(0.3, 0.2, 0.06, 0, 0, 0, 1, 0.015).rotateZ(a).translate(x, y, q * (D / 2 + 0.02)), shade(0xa8a298, 0.9 + (k % 2) * 0.16)); }
-  const r = rng(Math.round(d.pos[0] * 7 + d.pos[1])), here = [w.pos, w.neg];
+  const r = rng(Math.round(d.pos[0] * 7 + d.pos[1])), here = w.along === 'z' ? [w.neg, w.pos] : [w.pos, w.neg]; // sidan mot ramens framsida först
   if (!low) { F.box('render', d.w + 0.96, 3.3, D, 0, top + 1.65, 0, rgb(0xc08038)); for (const q of [0, 1]) { const Q = { ...F, add: (k, g, c) => F.add(k, g.translate(0, 0, D / 2).rotateY(q * PI), c), box: (k, a, b, c, x, y, z, col) => F.add(k, box(a, b, c, x, y, z).translate(0, 0, D / 2).rotateY(q * PI), col) }; for (const x of [-1.05, 1.05]) sash(Q, r, x, top + 1.05, 0.8, 1.25, { lit: true }); Q.box('render', d.w + 1.1, 0.14, 0.2, 0, top + 0.35, 0.06, rgb(0xd89a50)); } }
   for (const q of [0, 1]) { const key = SIGN[here[1 - q]?.id], z = D / 2 + 0.05; if (!key || (low && here[q]?.H < 5)) continue; F.add('skylt', I.SKYLT.plane(key, 1.2, 0.36).translate(0, top + 0.62, z + (low ? 0.02 : 0.13)).rotateY(q * PI), [1, 1, 1]); }
   return true;
