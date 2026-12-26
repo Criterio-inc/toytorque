@@ -657,7 +657,7 @@ if (!only || only === 'vapen') {
 
 // 11. Genväg: en datorförare som alltid tar nivåns genväg ska gå i mål
 // snabbare än utan genvägen, utan att missa checkpoints eller fastna
-for (const level of [lagret, spokstaden, kryssaren, leksaksaffaren, museet]) {
+for (const level of [lagret, spokstaden, kryssaren]) {
   if (only) break;
   const own = level.track.shortcuts || [];
   const without = { ...level, track: { ...level.track, shortcuts: [] } };
@@ -720,7 +720,7 @@ if (!only || only === 'genvag') {
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']]]) {
+  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']]]) {
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
       const rs = runs(withChance(level, k)), r = median(rs);
@@ -863,7 +863,7 @@ if (!only || only === 'dosering') {
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
   // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
   // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
-  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet'];
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;
@@ -873,36 +873,36 @@ if (!only || only === 'dosering') {
   check('Nivåer: dosering och höjd', info.every((r) => (r.plan ? r.rise >= 0.35 : r.deg >= 10 && r.rise >= 0.5) && r.deg <= 25.01), info.map((r) => `${r.name} ${r.deg.toFixed(0)}°/${r.rise.toFixed(2)} m`).join(', '));
 }
 
-// 14. Trappan mellan våningarna: en långsam bil som kryper över kanten
-// (Museet och Leksaksaffären) ska landa på trappan och rulla ner utan att
-// fastna eller räknas som nedramlad
-if (!only || only === 'trappa') {
-  for (const level of [leksaksaffaren]) {
+// 14. Krypa över hoppen: en långsam bil som inte har fart att hoppa ramlar ner i
+// glappet. Den ska komma vidare. Behövs en återställning ska ansatsen därifrån räcka
+// för att klara hoppet med vanlig fart (kör: npm test krypa)
+if (!only || only === 'krypa') {
+  for (const level of ALL_LEVELS.filter((l) => l.framed)) {
     for (const crawl of [1.5, 3]) {
       const world = createWorld(RAPIER);
       const T = buildLevel({ world, RAPIER, level }).track;
-      // Kanten: första glappet som ligger högt upp (övervåningen)
       let g = -1;
-      for (let i = 1; i < T.N && g < 0; i++) if (T.isGap[i] && !T.isGap[i - 1] && T.pts[i].y > 1) g = i;
+      for (let i = 1; i < T.N && g < 0; i++) if (T.isGap[i] && !T.isGap[i - 1]) g = i;
+      if (g < 0) continue;
       let foot = g;
-      while (T.pts[foot % T.N].y > 0.002) foot++;
+      while (T.isGap[foot % T.N] || T.pts[foot % T.N].y > 0.002) foot++;
       const start = T.poseAt(g - Math.round(3 / T.spacing), 0);
       const car = new Vehicle(world, RAPIER, CARS.rasket, { ...start, y: start.y + 0.15 });
+      const race = new Race(T, { laps: 2, countdown: 0.01 }), racer = race.addRacer(car, { isPlayer: true });
       const ai = new AiDriver(T, { skill: 0.9 });
-      let fell = false, minUp = 1, idx = start.index;
-      for (let t = 0; t < 10; t += STEP) {
+      let idx = start.index, past = false, t = 0, resets = 0;
+      for (; t < 25 && !past; t += STEP) {
         const c = ai.controls(car, STEP);
-        c.throttle = car.speed < crawl ? Math.min(1, c.throttle) : car.speed > crawl + 0.5 ? -0.3 : 0;
-        car.update(STEP, c); world.step(); car.snapshot();
+        if (!resets) c.throttle = car.speed < crawl ? Math.min(1, c.throttle) : car.speed > crawl + 0.5 ? -0.3 : 0;
+        car.update(STEP, c); world.step(); car.snapshot(); race.update(STEP);
+        if (racer.stuckTime > 4 || car.position.y < -2) { resets++; const rp = race.respawnPose(racer); car.place({ ...rp, y: rp.y + 0.2 }); race.resyncRacer(racer); ai.reset(); idx = rp.index ?? idx; }
         const p = car.position;
         idx = T.nearest(p.x, p.z, idx, 40, p.y).index;
-        if (p.y < T.pts[idx].y - 0.3) fell = true;
-        minUp = Math.min(minUp, car.upY);
-        if (((idx - foot + T.N) % T.N) < T.N / 2 && ((idx - foot + T.N) % T.N) > 3) break;
+        const d = (idx - foot + T.N) % T.N;
+        past = d > 3 && d < T.N / 2;
       }
-      const past = ((idx - foot + T.N) % T.N) < T.N / 2;
-      check(`Trappa ${level.name} ${crawl} m/s`, past && !fell && minUp > 0.5,
-        `kant vid ${T.pts[g].x.toFixed(1)},${T.pts[g].z.toFixed(1)} (${T.pts[g].y.toFixed(2)} m), ${past ? 'nere på golvet' : 'kom inte ner'}, minsta upp-y ${minUp.toFixed(2)}${fell ? ', föll under vägen' : ''}`);
+      check(`Krypa ${level.name} ${crawl} m/s`, past && resets <= 1,
+        `kant vid ${T.pts[g].x.toFixed(1)},${T.pts[g].z.toFixed(1)} (${T.pts[g].y.toFixed(2)} m), ${past ? `förbi efter ${t.toFixed(1)} s` : 'kom inte förbi'}, återsatt ${resets}`);
     }
   }
 }

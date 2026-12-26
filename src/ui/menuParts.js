@@ -25,7 +25,7 @@ export const BLURB = {
   spokstaden: 'Spökstaden. Öppen öken utan kantvallar: västerngatan, ner genom bäckens ravin, sandvallen och upp på den smala åsen med stup åt båda sidor, och sist gruvtunneln. Ladan är en genväg.',
   kryssaren: 'Kryssaren. Kappkörning på öppet däck mellan relingen och däckshuset, upp till soldäcket och genom promenaden.',
   tradgarden: 'Trädgården. Palmhuset på riktigt kuperad mark: uppför slänten till den höga terrassen, ner i hålvägen och under stenbron, och sedan över samma bro ett halvt varv senare. Två doserade kurvor och låga häckar i svängarna.',
-  leksaksaffaren: 'Leksaksaffären. Nattöppet bland hyllorna utan kantvallar: regnbågsrampen, borgtunneln vid roboten och hoppet.',
+  leksaksaffaren: 'Leksaksaffären. Efter stängning mellan plåtrobotar, nallar och dockskåp: hopp från klossborgens vindbrygga och genväg under tågbordet.',
   museet: 'Museet. Efter stängning: röda mattan genom dinosauriens bröstkorg, gravkammaren med målade pelare, riddarsalen, ett hopp från månlandaren i rymdsalen och in under valen. Genvägen är personalgången, i slalom mellan städvagnar och skåp.',
   kvarteret: 'Kvarteret. Villagatan i solsken utan höga kantstenar: gena över gräsremsan om du vågar, men akta brevlådorna, staketen och träden. Den branta backen uppför Oak Avenue, rondellen på kullen och nerför bakgården. Genvägen går genom garaget.',
 };
