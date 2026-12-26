@@ -70,15 +70,19 @@ class Batch {
 
   add(key, geo, col = [1, 1, 1]) {
     if (key === 'wood' || key === 'block') col = this.grain(geo, col);
+    // Rumsbanor (roomPlan.js): lampljuset räknas in i färgen och varje rum blir en egen del
+    const base = key.split('@')[0];
+    if (this.zone && key === base) key = this.zone(key, geo);
     const g = geo.index ? geo.toNonIndexed() : geo;
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && k !== 'color') g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
-    if (key === 'contact') { if (!this.lists.has(key)) this.lists.set(key, []); this.lists.get(key).push(g); return; }
+    if (base === 'contact') { if (!this.lists.has(key)) this.lists.set(key, []); this.lists.get(key).push(g); return; }
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     const arr = new Float32Array(n * 3);
     const own = g.attributes.color?.array; // egen skuggning per hörn (gardinernas veck) multipliceras in
     for (let i = 0; i < n * 3; i++) arr[i] = col[i % 3] * (own ? own[i] : 1);
+    if (this.bake && !UNLIT.has(base)) this.bake(g.attributes.position.array, g.attributes.normal.array, arr);
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     g.clearGroups();
     if (!this.lists.has(key)) this.lists.set(key, []);
@@ -103,18 +107,19 @@ class Batch {
       if (!list.length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(list), this.materials[key.split('@')[0]]()); // 'paint@3': egen del av banan, så att det som ligger utanför bild inte ritas
       const kind = key.split('@')[0];
-      mesh.castShadow = !NO_SHADOW.has(kind) && !(this.night && (kind === 'wall' || kind === 'ceiling'));
+      mesh.castShadow = !NO_SHADOW.has(kind) && !kind.startsWith('road') && !(this.night && (kind === 'wall' || kind === 'ceiling'));
       mesh.receiveShadow = !['lit', 'glass', 'pool', 'contact'].includes(kind);
       mesh.name = 'rum-' + key;
-      if (key === 'contact') mesh.renderOrder = 1; // före pölen, bilarna och glaset
-      if (key === 'glass' || key === 'water') mesh.renderOrder = 2;
+      if (kind === 'contact') mesh.renderOrder = 1; // före pölen, bilarna och glaset
+      if (kind === 'glass' || kind === 'water') mesh.renderOrder = 2;
       scene.add(mesh);
     }
     this.lists.clear();
   }
 }
+const UNLIT = new Set(['lit', 'glass', 'pool', 'water']); // lampljuset räknas inte in i dem
 // Väggar och tak ('wall', 'ceiling') kastar skugga: solen kommer bara in genom fönstren
-const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray', 'pool', 'soil', 'contact', 'floor', 'stripe', 'print', 'deck']);
+const NO_SHADOW = new Set(['lit', 'glass', 'tile', 'panel', 'facade', 'water', 'ramp', 'tray', 'pool', 'soil', 'contact', 'floor', 'stripe', 'print', 'deck', 'road', 'runner']);
 
 // ===========================================================================
 // Geometrihjälp
@@ -163,6 +168,7 @@ export function frame(C, x, z, rotY = 0, y0 = 0) {
   const c = Math.cos(rotY), s = Math.sin(rotY);
   const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   return {
+    C, rot: rotY,
     at,
     add(key, geo, col) { if (C.B) C.B.add(key, place(geo, x, y0, z, rotY), col); },
     box(key, w, h, d, lx, ly, lz, col, m = 1) { if (C.B) this.add(key, key === 'fabric' ? pad(w, h, d, lx, ly, lz) : box(w, h, d, lx, ly, lz, m), col); },

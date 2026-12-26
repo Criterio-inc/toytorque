@@ -59,8 +59,9 @@ const parquetMaps = () => cached('parquetMaps', () => {
     return [0.75 - bevel * 0.3 - gap * 0.4 - pore * 0.1 + ring * 0.02, 0.4 * q, 0.235 * q * (1 - pore * 0.1), 0.115 * q * (1 - pore * 0.16), 0.36 + pore * 0.3 + gap * 0.5];
   });
 });
-export const parquetMaterial = () => cached('m_parquet', () => surface('parquet', parquetMaps(), {
-  metres: STAVE * FISH * 2, turn: true, relief: 0.75, vertexColors: false, offset: -3, envMapIntensity: 0.95,
+// baked: rumsbanorna räknar in lampljuset i hörnens färg (roomPlan.js)
+export const parquetMaterial = (baked = false) => cached('m_parquet' + baked, () => surface('parquet' + baked, parquetMaps(), {
+  metres: STAVE * FISH * 2, turn: true, relief: 0.75, vertexColors: baked, offset: -3, envMapIntensity: 0.95,
   color: `
     vec2 q = floor(at / ${STAVE.toFixed(2)}); float k = mod(q.x - q.y, ${(FISH * 2).toFixed(1)}); vec2 id = k < ${FISH.toFixed(1)} ? vec2(q.x - k, q.y) : vec2(q.x + 0.5, q.y - ${(FISH * 2 - 1).toFixed(1)} + k);
     float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5), h2 = fract(h * 57.3);

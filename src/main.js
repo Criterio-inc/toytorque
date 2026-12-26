@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Game } from './core/game.js';
 import { kitchen } from './level/kitchen.js';
+import { vaningen } from './level/vaningen.js';
 import { lagret } from './level/lagret.js';
 import { spokstaden } from './level/spokstaden.js';
 import { kryssaren } from './level/kryssaren.js';
@@ -41,7 +42,7 @@ try {
   throw err;
 }
 
-const LEVELS = [lagret, kitchen, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const LEVELS = [lagret, kitchen, vaningen, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 const params = new URLSearchParams(location.search);
 const carId = CARS[params.get('car')] ? params.get('car') : 'rasket';
 // Provbanan för höjdmotorn finns bara i dev-läge (?level=provbana)
