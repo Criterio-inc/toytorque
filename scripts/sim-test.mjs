@@ -414,7 +414,7 @@ if (!only || only === 'nallen') {
   check('Nallen snurrar inte', k.maxBeta < 0.2 && k.maxYaw < 3 && k.minUp > 0.9 && k.mph > 15,
     `glidvinkel max ${(k.maxBeta * 57.3).toFixed(0)}°, gir max ${k.maxYaw.toFixed(2)} rad/s, fart efteråt ${k.mph.toFixed(1)} mph · Kungen för jämförelse ${(ref.maxBeta * 57.3).toFixed(0)}°, ${ref.maxYaw.toFixed(2)} rad/s`);
 
-  // Två förare per Rookie-bil på två nivåer (utan genvägar): en skicklig
+  // Två förare per Rookie-bil på fyra nivåer (utan genvägar): en skicklig
   // datorförare ger varvtiden, en "barnförare" (ratten bara helt ut eller
   // rakt, gasen i botten utom när det bromsas, lite sen reaktion) visar hur förlåtande
   // bilen är: antal snurrar, tid utanför vägen och återsättningar.
@@ -455,15 +455,16 @@ if (!only || only === 'nallen') {
     return { time: race.state === 'finished' ? race.time : Infinity, resets, off: off / steps, spins };
   };
   const sum = (rs, k) => rs.reduce((a, r) => a + r[k], 0);
+  const KID_LEVELS = [vaningen, granden, museet, spokstaden];
   const res = carsInClass('Rookie').map((d) => {
-    const pro = [lagret, spokstaden].map((lv) => lapRun(d, lv, false));
-    const kidRuns = [lagret, spokstaden].map((lv) => lapRun(d, lv, true));
-    return { name: d.name, id: d.id, time: sum(pro, 'time'), spins: sum(kidRuns, 'spins'), resets: sum(kidRuns, 'resets'), off: sum(kidRuns, 'off') / 2, kidTime: sum(kidRuns, 'time') };
+    const pro = KID_LEVELS.map((lv) => lapRun(d, lv, false));
+    const kidRuns = KID_LEVELS.map((lv) => lapRun(d, lv, true));
+    return { name: d.name, id: d.id, time: sum(pro, 'time'), spins: sum(kidRuns, 'spins'), resets: sum(kidRuns, 'resets'), off: sum(kidRuns, 'off') / KID_LEVELS.length, kidTime: sum(kidRuns, 'time') };
   });
   const me = res.find((r) => r.id === 'nallen');
   const others = res.filter((r) => r.id !== 'nallen');
   const fastest = Math.min(...others.map((r) => r.time));
-  check('Nallen nybörjarvänlig', me.time > fastest && me.time < fastest * 1.35 && me.spins < Math.min(...others.map((r) => r.spins)) && me.resets <= 8 && me.off <= Math.min(...others.map((r) => r.off)) + 0.01,
+  check('Nallen nybörjarvänlig', me.time > fastest && me.time < fastest * 1.35 && me.spins < Math.min(...others.map((r) => r.spins)) && me.resets <= 2 && Number.isFinite(me.kidTime) && me.off <= Math.min(...others.map((r) => r.off)) + 0.01,
     res.map((r) => `${r.name} ${r.time.toFixed(1)} s, barnförare: snurr ${r.spins}, återsatt ${r.resets}, utanför ${(r.off * 100).toFixed(1)} %, ${r.kidTime.toFixed(1)} s`).join(' · '));
 }
 
