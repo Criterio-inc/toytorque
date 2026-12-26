@@ -34,8 +34,13 @@ export const CHALLENGE = {
   leksaksaffaren: 22.0, museet: 24.5, kvarteret: 29.0,
 };
 
+// Banor som vilar tills de är ombyggda i samma stil som de andra. De syns varken i
+// banvalet, cuperna eller rivalerna, men sparade tider och rekord ligger kvar och de
+// går att köra i dev-läge (?level=lagret). Stryk en bana här när den är ombyggd.
+export const RESTING = new Set(['lagret', 'spokstaden', 'kryssaren', 'leksaksaffaren', 'museet']);
+
 // Bonusbilar för slagna utmaningar (de kan också vinnas i sin cup)
-export const TT_REWARDS = { lagret: 'lerkakan', spokstaden: 'vinden' };
+export const TT_REWARDS = { ormen: 'lerkakan', granden: 'vinden' };
 
 // Hemliga bilen kan även låsas upp med alla stjärnor i Stuntarenan
 export const STUNT_REWARD = 'rymdskeppet';
@@ -188,7 +193,7 @@ export function progressSummary() {
   return {
     cupsWon: p.won.length, cupsTotal: CUP_IDS.length, won: p.won,
     carsUnlocked: cars.length, carsTotal: CAR_ORDER.length, cars,
-    ttBeaten: Object.keys(p.ttBeaten).length, ttTotal: Object.keys(CHALLENGE).length, ttLevels: Object.keys(p.ttBeaten),
+    ttBeaten: Object.keys(p.ttBeaten).filter((k) => !RESTING.has(k)).length, ttTotal: Object.keys(CHALLENGE).filter((k) => !RESTING.has(k)).length, ttLevels: Object.keys(p.ttBeaten),
     devAll: p.devAll,
   };
 }

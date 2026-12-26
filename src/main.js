@@ -16,6 +16,7 @@ import { kvarteret } from './level/kvarteret.js';
 import { stuntarena } from './level/stuntarena.js';
 import { provbana } from './level/provbana.js';
 import { angen } from './level/angen.js';
+import { RESTING } from './race/progress.js';
 import { CARS } from './vehicle/carDefs.js';
 import { Menu } from './ui/menu.js';
 import { attachAudio } from './audio/audio.js';
@@ -44,11 +45,12 @@ try {
   throw err;
 }
 
-const LEVELS = [vaningen, saluhallen, ormen, granden, verkstaden, varvet, tradgarden, kvarteret, lagret, spokstaden, kryssaren, leksaksaffaren, museet];
+const ALL = [vaningen, saluhallen, ormen, granden, verkstaden, varvet, tradgarden, kvarteret, lagret, spokstaden, kryssaren, leksaksaffaren, museet];
+const LEVELS = ALL.filter((l) => !RESTING.has(l.id));
 const params = new URLSearchParams(location.search);
 const carId = CARS[params.get('car')] ? params.get('car') : 'rasket';
-// Provbanan för höjdmotorn finns bara i dev-läge (?level=provbana)
-const DEV_LEVELS = import.meta.env.DEV ? [provbana, angen] : [];
+// Provbanan för höjdmotorn och de vilande banorna finns bara i dev-läge (?level=provbana)
+const DEV_LEVELS = import.meta.env.DEV ? [provbana, angen, ...ALL.filter((l) => RESTING.has(l.id))] : [];
 const level = [...LEVELS, ...DEV_LEVELS].find((l) => l.id === params.get('level')) || LEVELS[0];
 const opponents = params.has('ai') ? Math.max(0, Math.min(7, +params.get('ai') || 0)) : 7;
 
