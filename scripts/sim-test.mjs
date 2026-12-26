@@ -1283,7 +1283,7 @@ if (!only || only === 'menyn') {
   check('Förhandsvisning menyn', stay === 1 && raced === 0 && left === 0, `kvar ${stay}, loppet startat ${raced}, annan skärm ${left}`);
 }
 
-// 14. Varvmatrisen: alla 21 bilar tre varv på alla tio banor, 210 körningar.
+// 14. Varvmatrisen: alla 21 bilar tre varv på alla 13 banor, 273 körningar.
 // Varje bana körs i en egen process (`--varv <bana>`), tre åt gången, så att
 // hela matrisen tar omkring sju minuter i stället för tjugofem.
 if (!only) {
