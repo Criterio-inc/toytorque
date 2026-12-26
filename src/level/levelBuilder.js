@@ -45,7 +45,7 @@ export function buildLevel({ scene = null, world, RAPIER, level }) {
     const k = PROP_KINDS[p.kind];
     // Platsen anges som checkpoint (cp) eller som andel av varvet (at, 0..1)
     const base = p.at != null ? Math.round(p.at * track.N) % track.N : track.checkpoints[p.cp].index;
-    // along: meter framåt från platsen, up: antal lager ovanpå (staplar, se level/stacks.js)
+    // along: meter framåt från platsen, up: antal lager ovanpå (staplar)
     const pose = track.poseAt(base + Math.round((p.along ?? 0) / track.spacing), p.lateral);
     const hh = k.h ?? k.s ?? k.r * 2;
     const y = pose.y + hh / 2 + 0.01 + (p.up ?? 0) * (hh + 0.002);
