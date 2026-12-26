@@ -15,7 +15,7 @@ import { granden } from '../src/level/granden.js';
 import { verkstaden } from '../src/level/verkstaden.js';
 import { varvet } from '../src/level/varvet.js';
 import { framed } from '../src/level/roadside.js';
-import { lagret } from '../src/level/lagret.js';
+import { lagret, KEYS as LAGER_KEYS } from '../src/level/lagret.js';
 import { spokstaden } from '../src/level/spokstaden.js';
 import { kryssaren } from '../src/level/kryssaren.js';
 import { tradgarden } from '../src/level/tradgarden.js';
@@ -656,39 +656,7 @@ if (!only || only === 'vapen') {
   if (!hadDoc) delete globalThis.document;
 }
 
-// 11. Genväg: en datorförare som alltid tar nivåns genväg ska gå i mål
-// snabbare än utan genvägen, utan att missa checkpoints eller fastna
-for (const level of [lagret]) {
-  if (only) break;
-  const own = level.track.shortcuts || [];
-  const without = { ...level, track: { ...level.track, shortcuts: [] } };
-  const withSc = { ...level, track: { ...level.track, shortcuts: own.map((sc) => ({ ...sc, ai: 1 })) } };
-  const times = [];
-  for (const lv of [without, withSc]) {
-    const world = createWorld(RAPIER);
-    const lvl = buildLevel({ world, RAPIER, level: lv });
-    const T = lvl.track;
-    const race = new Race(T, { laps: 2, countdown: 0.01 });
-    const g = T.gridSlot(0);
-    const car = new Vehicle(world, RAPIER, CARS.raketen, { ...g, y: g.y + 0.2 });
-    const racer = race.addRacer(car, { isPlayer: true });
-    const ai = new AiDriver(T, { skill: 0.95 });
-    let t = 0, took = 0, resets = 0;
-    for (; t < 120 && race.state !== 'finished'; t += STEP) {
-      const had = !!ai.sc;
-      car.update(STEP, race.canDrive ? ai.controls(car, STEP) : { throttle: 0, steer: 0 });
-      if (!had && ai.sc) took++;
-      world.step(); car.snapshot(); race.update(STEP);
-      if (racer.stuckTime > 4 || car.position.y < -2) { resets++; const rp = race.respawnPose(racer); car.place({ ...rp, y: rp.y + 0.2 }); race.resyncRacer(racer); ai.reset(); }
-    }
-    times.push({ done: race.state === 'finished', time: race.time, took, resets, cps: T.checkpoints.length, n: T.shortcuts.length });
-  }
-  const [a, b] = times;
-  check(`Genväg ${level.name}`, b.done && b.took >= 2 && b.time < a.time && b.n === own.length && own.length >= 1 && b.resets === 0,
-    `utan ${a.time.toFixed(1)} s, med genväg ${b.time.toFixed(1)} s, tog genvägen ${b.took} ggr, återsatt ${b.resets}, checkpoints ${a.cps}→${b.cps}`);
-}
-
-// 11b. Nivåernas egna genvägar: en datorförare som alltid tar en viss genväg
+// 11. Nivåernas egna genvägar: en datorförare som alltid tar en viss genväg
 // ska gå i mål snabbare än när ingen tar någon genväg (kör: npm test genvag)
 if (!only || only === 'genvag') {
   const withChance = (level, k) => ({
@@ -721,7 +689,7 @@ if (!only || only === 'genvag') {
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']], [spokstaden, ['bankvalvet']]]) {
+  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [tradgarden, ['hålet i häcken']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']], [spokstaden, ['bankvalvet']]]) {
     if (only && onlyTrack && level.id !== onlyTrack) continue;
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
@@ -865,7 +833,7 @@ if (!only || only === 'dosering') {
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
   // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
   // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
-  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren', 'spokstaden', 'lagret'];
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren', 'spokstaden', 'lagret', 'tradgarden'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;
@@ -1099,7 +1067,7 @@ if (!only || only === 'korhjalp') {
 }
 
 // 11h. Sidovägar som bara spelaren tar:
-// kartongen på Lagret och avloppsröret på Kvarteret (kör: npm test sidovagar)
+// under pallställen på Lagret och avloppsröret på Kvarteret (kör: npm test sidovagar)
 if (!only || only === 'sidovagar') {
   const { helpControls } = await import('../src/vehicle/driveHelp.js');
   const setup = (level, pose) => {
@@ -1122,38 +1090,19 @@ if (!only || only === 'sidovagar') {
     return { T, race, car, racer, step, toward };
   };
 
-  // Lagret: ett tryck åt höger norrut i gång 12, så siktar körhjälpen ut
-  // genom öppningen, genom den tomma kartongen och tillbaka in på vägen.
+  // Lagret: hela genvägen under pallställen, körd av en spelare och inte av datorföraren
   {
-    const from = { x: -10, z: -12, heading: 0 };
-    const a = setup(lagret, from);
-    for (let t = 0; t < 2.5; t += STEP) a.step({ throttle: 1, steer: 0 });
-    const stays = Math.abs(a.car.position.x + 10) < 1.2 && a.car.position.z > -4;
-    const b = setup(lagret, from);
-    let inside = false, back = false, t = 0;
-    for (; t < 10 && !back; t += STEP) {
-      const p = b.car.position;
-      if (p.x < -12.2 && p.x > -13.4 && p.z > 2.4 && p.z < 3.6) inside = true;
-      if (inside && p.z > 10 && Math.abs(p.x + 10) < 1.3) back = true;
-      b.step({ throttle: 1, steer: p.z > -5.5 && p.z < -3.5 ? -1 : 0 });
-    }
-    check('Lagret: kartongen', stays && inside && back && b.racer.stuckTime < 1,
-      `utan styrning ${stays ? 'kvar på vägen' : 'FEL: lämnar vägen'}, genom kartongen ${inside ? 'ja' : 'FEL'}, tillbaka på vägen ${back ? 'efter ' + t.toFixed(1) + ' s' : 'FEL vid ' + b.car.position.x.toFixed(1) + ',' + b.car.position.z.toFixed(1)}`);
-  }
-
-  // Lagret: genvägen genom det tomma facket och under gaffeltruckens pall
-  {
-    const c = setup(lagret, { x: 10, z: -1, heading: 0 });
-    const wps = [[10, 4.6], [9.0, 6.8], [6.8, 9.6], [4, 9.9], [2.6, 9.2], [0.6, 6.2]];
-    let w = 0, t = 0, under = false;
-    for (; t < 8 && w < wps.length; t += STEP) {
+    const c = setup(lagret, { x: 12.4, z: -7.4, heading: -Math.PI / 2 });
+    const wps = c.T.shortcuts[0].path.pts.filter((p, i) => i % 3 === 0 && p.x < 11.6);
+    let w = 0, t = 0; const under = new Set();
+    for (; t < 14 && w < wps.length; t += STEP) {
       const p = c.car.position;
-      if (Math.hypot(wps[w][0] - p.x, wps[w][1] - p.z) < 0.8) { w++; continue; }
-      if (Math.abs(p.x - 2.6) < 0.5 && Math.abs(p.z - 9.1) < 0.9) under = true;
-      c.step({ throttle: 0.7, steer: c.toward(wps[w][0], wps[w][1]) }, 0.4);
+      for (const [i, [x, z]] of LAGER_KEYS.under.entries()) if (Math.abs(p.x - x) < 0.5 && Math.abs(p.z - z) < 1.4) under.add(i);
+      if (Math.hypot(wps[w].x - p.x, wps[w].z - p.z) < 0.9) { w++; continue; }
+      c.step({ throttle: Math.hypot(c.car.body.linvel().x, c.car.body.linvel().z) < 3.5 ? 0.7 : 0, steer: c.toward(wps[w].x, wps[w].z) }, 0.4);
     }
-    check('Lagret: genvägen under trucken', w === wps.length && under && c.car.upY > 0.9,
-      `${w}/${wps.length} punkter efter ${t.toFixed(1)} s, under pallen ${under ? 'ja' : 'FEL'}, slut vid ${c.car.position.x.toFixed(1)},${c.car.position.z.toFixed(1)}`);
+    check('Lagret: genvägen under ställen', w === wps.length && under.size === 2 && c.car.upY > 0.9,
+      `${w}/${wps.length} punkter efter ${t.toFixed(1)} s, under ${under.size} av 2 ställ, slut vid ${c.car.position.x.toFixed(1)},${c.car.position.z.toFixed(1)}`);
   }
 
   // Kvarteret: rakt genom avloppsröret på byggplatsen utan att fastna

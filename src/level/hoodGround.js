@@ -36,7 +36,7 @@ function packed(S, seed, n, { rad, pal, base, top }) {
 }
 
 // Ballast 3 till 11 mm: grå granit, någon ljus kvarts och någon rödaktig sten i mörk bitumen
-const asphaltMaps = () => cached('asphaltMaps', () => {
+export const asphaltMaps = () => cached('asphaltMaps', () => {
   const S = 1024, { H, id, col } = packed(S, 611, 34000, {
     rad: (r) => 1.8 + Math.pow(r(), 3) * 5, top: 0.4, base: [0.105, 0.104, 0.104],
     pal: [[0.165, 0.164, 0.163], [0.14, 0.14, 0.143], [0.19, 0.187, 0.182], [0.125, 0.125, 0.128], [0.225, 0.22, 0.21], [0.155, 0.155, 0.16], [0.17, 0.152, 0.138]],
@@ -45,7 +45,7 @@ const asphaltMaps = () => cached('asphaltMaps', () => {
 });
 
 // Slitaget i stor skala: R sprickor, G tjärade fogar, B oljefläckar, A lagningar
-const wearMap = () => cached('wearMap', () => {
+export const wearMap = () => cached('wearMap', () => {
   const S = 1024, r = rng(621), out = new Uint8Array(S * S * 4);
   const layer = (ch, paint) => {
     const [c, x] = canvas(S); x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round';

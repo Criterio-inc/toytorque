@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng, artCache } from './artKit.js';
+import { G, groups } from '../core/physics.js';
 import { MATERIALS as HOME } from './kitchenSurface.js';
 import { std, surface } from './surfaceKit.js';
 import { SITE, concreteMaps } from './siteSurface.js';
@@ -34,11 +35,11 @@ export function buildLagret({ scene, world, RAPIER, track, night }) {
   const { walls } = buildRooms(C, track, { rooms: ROOMS, doorH: 2.75, pad: 0.3, t: 0.24, trim: null, outside: null, cornice: false, portal: (F, d, w) => portal(F, d, w) });
   layRoad(C, track, (room, i, T) => Math.abs(T.pts[i].y) < 0.012 && { key: 'roadcon', col: ROAD[room.id] });
   layBorder(C, track, (room) => [[0.14, 0.09, LINE[room.id]]]);
-  container(C, track); belts(C, track); under(C);
+  container(C, track); belts(C, track); under(C); bollard(C, 17.45, -9.72);
   if (C.B) for (const room of ROOMS) { trusses(C, room); for (const l of room.lamps) lampFor(C, l, room); }
   fillWalls(C, track, I.WALLS, { seed: 71, t: 0.24 });
-  fillEdges(C, track, I.EDGES, { seed: 33, gap: 0.08 });
-  guardEdges(C, track);
+  fillEdges(C, track, I.EDGES, { seed: 49, gap: 0.08 });
+  guardEdges(C, track, { close: 1 });
   hangWalls(C, walls, I.HANGINGS, rng(19), { t: 0.24 });
   C.B?.flush(C.scene);
   return [];
@@ -79,13 +80,19 @@ function container(C, track) {
 function belts(C, track) {
   const run = (ax, az, bx, bz, y, legs, seed) => { const L = Math.hypot(bx - ax, bz - az), F = frame(C, (ax + bx) / 2, (az + bz) / 2, -Math.atan2(bz - az, bx - ax)); for (const u of legs) for (const s of [-1, 1]) { const [px, pz] = F.at(u, 0); if (s > 0) { F.solid(0.07, y / 2, 0.47, u, y / 2, 0, 0, 0.1); claim(C, px, pz, 0.09, 0.5, F.rot); } if (!C.B) continue; F.box('enamel', 0.11, y, 0.11, u, y / 2, s * 0.4, rgb(0x46525a)); for (let k = 0; k < 4; k++) F.box('enamel', 0.118, 0.12, 0.118, u, 0.18 + k * 0.24, s * 0.4, rgb(YELLOW)); if (s > 0) for (const h of [0.6, y - 0.25]) F.box('enamel', 0.05, 0.05, 0.75, u, h, 0, rgb(0x46525a)); }
     if (!C.B) return; I.rollers(F, rng(seed), L, y + 0.1, { goods: Math.round(L / 1.1), w: 0.74, legs: false }); for (const s of [-1, 1]) { F.box('enamel', L, 0.05, 0.02, 0, y + 0.42, s * 0.42, rgb(YELLOW)); for (let u = -L / 2 + 0.2; u < L / 2; u += 1.1) F.box('enamel', 0.03, 0.34, 0.02, u, y + 0.28, s * 0.42, rgb(YELLOW)); F.box('enamel', L, 0.16, 0.05, 0, y, s * 0.4, rgb(0x46525a)); } };
-  const { z, x, y } = K.belt, q = track.roadHalf + 0.35, mid = (8.2 + 23.3) / 2; run(8.2, z, 23.3, z, y, [K.EX - q - mid, K.EX + q - mid, x + 1.2 - mid], 5); run(x, z - 0.42, x, -16.9, y, [-1.51, 2.2], 6);
+  const { z, x, y } = K.belt, q = track.roadHalf + 0.35, mid = (8.2 + 23.3) / 2; run(8.2, z, 23.3, z, y, [14.6 - mid, K.EX + q - mid, x - 1.2 - mid], 5); run(x, z - 0.42, x, -16.9, y, [-1.51, 2.2], 6);
   run(-1, 10.3, -1, 16.9, 2.5, [-(track.roadHalf + 0.3) + 0.4, track.roadHalf + 0.3 + 0.4], 7);
 }
 
 // --- Ställen genvägen går under: bottenfacket är tomt, godset står ovanför --------------------------
 function under(C) {
   for (const [x, z] of K.under) { const F = frame(C, x, z, PI / 2), r = rng(Math.round(x * 10) + 40), w = 3.0; for (const s of [-1, 1]) { F.solid(0.07, 2.1, 0.5, s * w / 2, 2.1, 0, 0, 0.1); const [px, pz] = F.at(s * w / 2, 0); claim(C, px, pz, 0.52, 0.1); } if (!C.B) continue; I.rackFrame(F, r, { w, levels: [1.55, 2.95], H: 4.2 }); for (const y of [1.55, 2.95]) for (const u of [-0.98, 0, 0.98]) load({ add: (k, g, c) => F.add(k, g.rotateY(x < 0 ? PI : 0).translate(u, y, 0), c) }, r, 0.92, 0.94, { near: y < 2 }); for (const s of [-1, 1]) F.box('enamel', 0.16, 0.5, 1.06, s * (w / 2), 0.25, 0, rgb(YELLOW)); I.print(F, 'load', 0.5, 0, 1.38, 0.505); }
+}
+
+// Rund påkörningsstolpe där genvägen viker av: bilen glider runt den i stället för att fastna mot hörnet
+function bollard(C, x, z, R = 0.34) {
+  claim(C, x, z, R, R); C.world?.createCollider(C.RAPIER.ColliderDesc.cylinder(0.55, R).setTranslation(x, 0.55, z).setFriction(0.05).setCollisionGroups(groups(G.WORLD)));
+  if (!C.B) return; C.B.add('enamel', cyl(R, R, 1.04, x, 0, z, 36), rgb(YELLOW)); C.B.add('enamel', new THREE.SphereGeometry(R, 32, 12, 0, PI * 2, 0, PI / 2).scale(1, 0.35, 1).translate(x, 1.04, z), rgb(YELLOW)); for (const y of [0.3, 0.72]) C.B.add('enamel', cyl(R + 0.004, R + 0.004, 0.14, x, y, z, 36), rgb(INK));
 }
 
 // --- Taket --------------------------------------------------------------------------------------------

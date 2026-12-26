@@ -18,7 +18,7 @@ const GRAVEL = 0.68, TURF = 1.5; // meter per upprepning
 const clamp = (v) => Math.max(0, Math.min(255, v));
 
 // Tätt packade korn, 3 till 14 mm: varje korn är en kupol, och det översta vinner
-function gravelMaps() {
+export function gravelMaps() {
   return cached('gravelMaps', () => {
     const S = 1024, r = rng(411), H = new Float32Array(S * S).fill(0.08), id = new Float32Array(S * S), fine = valueNoise(S, S, 48, 3, r);
     const pal = [[0.5, 0.45, 0.36], [0.4, 0.36, 0.3], [0.6, 0.57, 0.5], [0.34, 0.31, 0.28], [0.46, 0.38, 0.28], [0.52, 0.5, 0.47], [0.44, 0.33, 0.25]], cols = [[0.27, 0.235, 0.18]];

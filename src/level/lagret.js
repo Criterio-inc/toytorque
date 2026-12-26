@@ -21,7 +21,7 @@ export const ROOMS = [
   { id: 'stall', x0: -8.6, x1: 8, z0: -5.2, z1: 5.4, H: 4.6, wall: ['corrugated', 0x5c7488], dado: null, trim: null, floor: ['concrete', 0x62666a], ceil: ['corrugated', 0x4c545a], amb: [0.29, 0.31, 0.35], lamps: [[6, -1.4], [3.6, 3.6], [-1, -2.6], [-3.4, 3.8], [-6.6, -0.4]].map(([x, z]) => tube(x, z, 4.6, 0, [1.05, 1.25, 1.5])) },
 ];
 // box: bakgavellyften (up till in), containern (in till ut), dess uppböjda tröskel (lip) och landningen
-export const KEYS = { Z, EX, NZ, WX, TX, box: { up: 9.9, in: 7.1, sill: 2.7, lip: 1.5, land: -0.1, h: 0.44, top: 0.58 }, belt: { z: -10.7, x: 11.2, y: 1.85 }, under: [[1.3, 1.6], [-0.4, 1.6]] };
+export const KEYS = { Z, EX, NZ, WX, TX, box: { up: 9.9, in: 7.1, sill: 2.7, lip: 1.5, land: -0.1, h: 0.44, top: 0.58 }, belt: { z: -10.7, x: 11.2, y: 1.85 }, under: [[6.9, -3.2], [0.6, 3]] };
 const { box: B } = KEYS;
 
 export const lagret = {
@@ -46,7 +46,7 @@ export const lagret = {
     gaps: [{ from: [EX, B.lip], to: [EX, B.land] }],
     airZones: [{ from: [EX, B.up], to: [EX, -5.4] }],
     aiLimit: [{ from: [EX, 11], to: [EX, -1], max: 7 }],
-    shortcuts: [{ from: [EX, -5.4], to: [TX, 7.2], via: [[17, -8], [13, -8], [9.6, -3.6], [5.6, -3.4], [2.8, 1.6], [-2.6, 1.6], [-5.2, -1.2], [-8.6, -0.2], [-11.2, 3]], r: 2.4, roadHalf: 1.15, ai: 0.25, freeRoam: true, aiSpeed: 5 }],
+    shortcuts: [{ from: [EX, -5.4], to: [TX, 7.2], via: [[17, -8], [13, -8], [9.6, -3.2], [5, -3.2], [3.4, 3], [-1.8, 3], [-3, -3], [-6.6, -2.8], [-7, 1.6], [-11.2, 3.4]], r: 2.1, roadHalf: 1.15, ai: 0.25, freeRoam: true, aiSpeed: 4.2 }],
   },
   statics: [],
   props: [{ kind: 'carton', at: 0.09, lateral: 1.3 }, { kind: 'carton', at: 0.094, lateral: 1.05 }, { kind: 'cone', at: 0.4, lateral: 1.35 }, { kind: 'carton', at: 0.62, lateral: -1.25 }, { kind: 'carton', at: 0.624, lateral: -1.0 }, { kind: 'cone', at: 0.8, lateral: 1.35 }],

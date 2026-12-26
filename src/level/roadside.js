@@ -143,7 +143,7 @@ export function layBorder(C, track, pick) {
 }
 
 // En jämn sida framför sakerna: utan den hugger däcken i varje skarv
-export function guardEdges(C, track, { h = 0.3, reach = 0.35 } = {}) {
+export function guardEdges(C, track, { h = 0.3, reach = 0.35, close = 0 } = {}) {
   if (!C.world) return;
   for (const T of paths(track)) for (const side of [1, -1]) {
     const n = T.open ? T.N - 1 : T.N, off = T.roadHalf + 0.09, hit = [];
@@ -152,6 +152,8 @@ export function guardEdges(C, track, { h = 0.3, reach = 0.35 } = {}) {
       const clear = paths(track).every((Q) => Q === T || Q.pts.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (Q.roadHalf + 0.15) ** 2));
       hit.push(clear && C.taken.some((t) => !t.low && overlaps(probe, t)));
     }
+    // En springa som är för smal för en bil täpps till, annars kilar nosen fast där
+    if (close) { const was = hit.slice(), near = (i, d) => { for (let k = 1; k <= close; k++) if (was[(i + d * k + n) % n]) return true; return false; }; for (let i = 0; i < n; i++) if (!was[i] && near(i, 1) && near(i, -1)) hit[i] = true; }
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n; if ((T.open && j === 0) || !(hit[i] && hit[j]) || T.isGap[i] || T.isGap[j] || !T.isOpen[i]) continue;
       const at = (k) => [T.pts[k].x + T.normals[k].x * (off + 0.05) * side, T.pts[k].z + T.normals[k].z * (off + 0.05) * side], [ax, az] = at(i), [bx, bz] = at(j), L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az);
