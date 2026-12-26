@@ -861,14 +861,16 @@ if (!only || only === 'dosering') {
   const flat = lapBank(0), banked = lapBank(15);
   check('Dosering snabbare', banked.best < flat.best && banked.resets === 0 && flat.resets === 0,
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
-  // Nivåerna: minst en doserad kurva och verklig höjdskillnad
+  // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
+  // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;
     for (let i = 0; i < T.N; i++) { maxBank = Math.max(maxBank, Math.abs(T.bank[i])); lo = Math.min(lo, T.pts[i].y); hi = Math.max(hi, T.pts[i].y); }
-    return { name: level.name, deg: (maxBank * 180) / Math.PI, rise: hi - lo };
+    return { name: level.name, plan: PLAN.includes(level.id), deg: (maxBank * 180) / Math.PI, rise: hi - lo };
   });
-  check('Nivåer: dosering och höjd', info.every((r) => r.deg >= 10 && r.deg <= 25.01 && r.rise >= 0.5), info.map((r) => `${r.name} ${r.deg.toFixed(0)}°/${r.rise.toFixed(2)} m`).join(', '));
+  check('Nivåer: dosering och höjd', info.every((r) => (r.plan ? r.rise >= 0.35 : r.deg >= 10 && r.rise >= 0.5) && r.deg <= 25.01), info.map((r) => `${r.name} ${r.deg.toFixed(0)}°/${r.rise.toFixed(2)} m`).join(', '));
 }
 
 // 14. Trappan mellan våningarna: en långsam bil som kryper över kanten
@@ -1199,7 +1201,7 @@ if (!only) {
   for (const id of CAR_ORDER) perClass[CARS[id].cls] = (perClass[CARS[id].cls] || 0) + 1;
   const counts = [n()];
   const fast = P.applyRaceWin('Rookie');
-  const tt = P.applyTimeTrial('lagret', P.CHALLENGE.lagret - 0.5);
+  const tt = P.applyTimeTrial('ormen', P.CHALLENGE.ormen - 0.5);
   for (const c of ['brons', 'silver', 'guld', 'platina']) { P.applyCupWin(c); counts.push(n()); }
   store['revolt.progress'] = '{"unlocked":5,"won":["brons",7],"unlockedCars":[null,"finns-inte"],"ttBeaten":[]}';
   const bad = P.loadProgress();
@@ -1251,8 +1253,8 @@ if (!only || only === 'minne') {
 
 // 13. Banregistret: en bana registreras på fem ställen (LEVELS, den här sviten,
 // menyns beskrivning, musiken, utmaningstiden). Fyra banor saknade länge musik
-// utan att något sa till; nu faller testet när ett ställe glöms.
-if (!only) {
+// utan att något sa till; nu faller testet när ett ställe glöms (kör: npm test register).
+if (!only || only === 'register') {
   const { TRACKS } = await import('../src/audio/music.js');
   const { CHALLENGE } = await import('../src/race/progress.js');
   const menuSrc = readFileSync(new URL('../src/ui/menuParts.js', import.meta.url), 'utf8');
@@ -1264,6 +1266,12 @@ if (!only) {
     if (!(l.id in CHALLENGE)) missing.push(`${l.id} utmaningstid`);
     if (!new RegExp(`\\n  ${l.id}:`).test(blurb)) missing.push(`${l.id} beskrivning`);
   }
+  // Vilande banor får inte dyka upp i cuper, hos rivaler eller som villkor för en bil
+  const { RESTING, TT_REWARDS } = await import('../src/race/progress.js');
+  const { CUPS } = await import('../src/race/championship.js'), { RIVALS } = await import('../src/race/rivals.js');
+  const used = [...CUPS.flatMap((c) => c.races), ...RIVALS.map((r) => r.level), ...Object.keys(TT_REWARDS)];
+  for (const id of new Set(used)) if (RESTING.has(id)) missing.push(`${id} vilar men används`);
+  for (const l of ALL_LEVELS) if (!RESTING.has(l.id) && !CUPS.some((c) => c.races.includes(l.id))) missing.push(`${l.id} i någon cup`);
   check('Banregister', missing.length === 0, missing.length ? `saknas: ${missing.join(', ')}` : `${ALL_LEVELS.length} banor med beskrivning, musik och utmaningstid`);
 }
 
@@ -1281,7 +1289,7 @@ if (!only || only === 'menyn') {
   check('Förhandsvisning menyn', stay === 1 && raced === 0 && left === 0, `kvar ${stay}, loppet startat ${raced}, annan skärm ${left}`);
 }
 
-// 14. Varvmatrisen: alla 21 bilar tre varv på alla tio banor, 210 körningar.
+// 14. Varvmatrisen: alla 21 bilar tre varv på alla 13 banor, 273 körningar.
 // Varje bana körs i en egen process (`--varv <bana>`), tre åt gången, så att
 // hela matrisen tar omkring sju minuter i stället för tjugofem.
 if (!only) {

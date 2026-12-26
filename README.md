@@ -2,7 +2,7 @@
 
 ![ToyTorque](assets/omslag/toytorque-omslag.webp)
 
-ToyTorque är ett racingspel med radiostyrda leksaksbilar som tävlar i köket, i trädgården, på ett museum, i en leksaksaffär och på däcket på en kryssare. Spelet körs direkt i webbläsaren och finns även som Mac-app.
+ToyTorque är ett racingspel med radiostyrda leksaksbilar som tävlar genom en stor våning, i en saluhall, i en gammal bilverkstad, på ett båtvarv och i trädgården. Spelet körs direkt i webbläsaren och finns även som Mac-app.
 
 *An arcade racing game with radio-controlled toy cars, built with three.js and the Rapier physics engine. Runs in the browser and as a macOS app. The game and the code comments are in Swedish.*
 
@@ -12,7 +12,7 @@ ToyTorque är ett racingspel med radiostyrda leksaksbilar som tävlar i köket, 
 
 ## Det här finns i spelet
 
-Spelet har 21 bilar i fem klasser och tio banor med hopp, broar och genvägar. Du kan köra enkla lopp, mästerskap i fyra cuper, tidskörning mot din egen spökbil och stuntarenan med 20 stjärnor att jaga. Två spelare kan köra på delad skärm, och med banbyggaren gör du egna banor.
+Spelet har 21 bilar i fem klasser och åtta banor med hopp, broar och genvägar. Du kan köra enkla lopp, mästerskap i fyra cuper, tidskörning mot din egen spökbil och stuntarenan med 20 stjärnor att jaga. Två spelare kan köra på delad skärm, och med banbyggaren gör du egna banor.
 
 Det finns tio vapen, bland annat fyrverkerier, elchock, olja och bomb. Allt är byggt i kod: bilarna, banorna, musiken och ljudeffekterna. Spelet använder inga färdiga modeller, bilder eller ljudfiler.
 
