@@ -14,9 +14,9 @@ export const TRIES = 3;
 
 export const CUPS = [
   { id: 'brons', name: 'Bronscupen', difficulty: 'easy', laps: 3, races: ['vaningen', 'kvarteret', 'saluhallen', 'tradgarden'] },
-  { id: 'silver', name: 'Silvercupen', difficulty: 'normal', laps: 3, races: ['varvet', 'ormen', 'verkstaden', 'saluhallen', 'granden'] },
+  { id: 'silver', name: 'Silvercupen', difficulty: 'normal', laps: 3, races: ['varvet', 'ormen', 'verkstaden', 'museet', 'granden'] },
   { id: 'guld', name: 'Guldcupen', difficulty: 'hard', laps: 4, races: ['verkstaden', 'vaningen', 'kvarteret', 'granden', 'tradgarden'] },
-  { id: 'platina', name: 'Platinacupen', difficulty: 'hard', laps: 5, races: ['varvet', 'saluhallen', 'granden', 'vaningen', 'verkstaden', 'ormen'] },
+  { id: 'platina', name: 'Platinacupen', difficulty: 'hard', laps: 5, races: ['varvet', 'saluhallen', 'granden', 'museet', 'verkstaden', 'ormen'] },
 ];
 
 // Sparningen (och bilupplåsningen) bor i progress.js
