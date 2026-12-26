@@ -87,6 +87,10 @@ export class Race {
       // Långt från huvudbanan (genväg, avåkning): sök hela banan
       if (near.d2 > (T.roadHalf + 1.5) ** 2) near = T.nearest(p.x, p.z, -1, 40, p.y);
       r.trackIndex = near.index;
+      // På en genväg: sträckan löper jämnt från avfarten till påfarten. Annars räknas
+      // bilen mot den del av banan som råkar ligga närmast och placeringen hoppar.
+      const cut = near.d2 > (T.roadHalf + 0.3) ** 2 ? this._shortcutIndex(p) : -1;
+      if (cut >= 0) r.trackIndex = cut;
       // Stora hopp: bilen får hjälp att hålla sig plan i luften om den lyfter inom zonen
       // (airZones är sträckor av vägen, airSpots fristående ramper ute i terrängen)
       if ((T.airZones || T.airSpots) && r.vehicle.grounded > 0) {
@@ -116,7 +120,7 @@ export class Race {
         r.lapTime += dt;
         this._checkCrossing(r, p);
       }
-      r.progress = r.finished ? 1e9 - r.finishTime : this._progress(r, near.index);
+      r.progress = r.finished ? 1e9 - r.finishTime : this._progress(r, r.trackIndex);
 
       // Ingen framfart på länge: datorförare sätts tillbaka automatiskt,
       // spelaren får trycka R själv.
@@ -194,6 +198,17 @@ export class Race {
     // Ny checkpoint: börja mäta från aktuell sida.
     const ncp = this.track.checkpoints[r.nextCp];
     r.prevS = (p.x - ncp.x) * ncp.tangent.x + (p.z - ncp.z) * ncp.tangent.z;
+  }
+
+  // Motsvarande plats på huvudbanan för en bil på en genväg, eller -1
+  _shortcutIndex(p) {
+    const T = this.track;
+    for (const sc of T.shortcuts || []) {
+      const P = sc.path, q = P?.nearest?.(p.x, p.z);
+      if (!q || q.d2 > (P.roadHalf + 0.3) ** 2 || Math.abs(P.pts[q.index].y - p.y) > 1.5) continue;
+      return (sc.A + Math.round(Math.min(1, P.dist[q.index] / P.length) * ((sc.B - sc.A + T.N) % T.N))) % T.N;
+    }
+    return -1;
   }
 
   // Är punkten på eller intill någon av banans genvägar?

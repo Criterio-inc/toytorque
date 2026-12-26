@@ -49,7 +49,7 @@ export const kitchen = {
   name: 'Köket',
   layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
   laps: 3,
-  indoor: true, // mjuk skugga under bilarna där solen inte når (vehicle/carShade.js)
+  indoor: ROOM, // håller startsvepet innanför väggarna och ger bilarna en mjuk skugga (vehicle/carShade.js)
   sky: 0xdfe7e2,
   fog: { near: 60, far: 240, color: 0xd9e2dc },
   skyDome: { top: 0x4f8fd6, horizon: 0xdbe7e4, cloud: 0xfffaf0, cloudShade: 0xb4c0c8, coverage: 0.42 },

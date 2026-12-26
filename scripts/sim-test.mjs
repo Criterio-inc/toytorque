@@ -9,6 +9,9 @@ import { CARS, CAR_ORDER, CLASSES, toMph, carStats, carsInClass } from '../src/v
 import { buildLevel } from '../src/level/levelBuilder.js';
 import { buildTrackData } from '../src/track/track.js';
 import { kitchen } from '../src/level/kitchen.js';
+import { vaningen } from '../src/level/vaningen.js';
+import { saluhallen } from '../src/level/saluhallen.js';
+import { framed } from '../src/level/roadside.js';
 import { lagret } from '../src/level/lagret.js';
 import { spokstaden } from '../src/level/spokstaden.js';
 import { kryssaren } from '../src/level/kryssaren.js';
@@ -35,6 +38,7 @@ import { toLevel, validate } from '../src/editor/convert.js';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 
 await RAPIER.init();
 
@@ -92,7 +96,7 @@ function run(world, car, seconds, ctrl) {
   return { minUp };
 }
 
-const ALL_LEVELS = [kitchen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const ALL_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
 // Kurs (gir) ur rotationen och glidvinkel ur farten, i markplanet
 function headingOf(car) {
   const r = car.body.rotation();
@@ -139,18 +143,25 @@ function handlingRun(def, kind, helper = 0, angle = 30) {
 }
 
 // En enda bana (npm test tradgarden): alla bilar tre varv på den
-const onlyLevel = [...ALL_LEVELS, provbana, angen].find((l) => l.id === only);
-if (onlyLevel) for (const id of CAR_ORDER) {
-  const r = lapRun(CARS[id], id, onlyLevel);
-  check(`${CARS[id].name.padEnd(11)} ${onlyLevel.name.padEnd(6)} 3 varv`, r.ok, r.info);
+const LAP_LEVELS = [...ALL_LEVELS, provbana, angen];
+const onlyLevel = LAP_LEVELS.find((l) => l.id === only);
+if (onlyLevel) for (const r of await lapMatrix([onlyLevel])) check(r.name, r.ok, r.info);
+
+// Rumsbanor: något fast ska stå intill vägen på båda sidor nästan hela varvet
+// (level.framed), så att vägen aldrig går att ta fel på.
+if (!varvLevel) for (const level of only ? [onlyLevel].filter(Boolean) : ALL_LEVELS) {
+  if (!level.framed) continue;
+  const world = createWorld(RAPIER), T = buildLevel({ world, RAPIER, level }).track; world.step();
+  const f = framed(world, RAPIER, T);
+  check(`Inramning ${level.name}`, f.share >= level.framed, `${(f.share * 100).toFixed(1)} % av vägkanten har något fast inom 1,5 m, minst ${level.framed * 100} %`);
 }
 
-// Arbetsprocess för varvmatrisen: alla bilar på en bana, svaret som JSON till
-// huvudprocessen. reseed per bil och bana gör att utfallet blir detsamma som
-// i en enda process.
+// Arbetsprocess för varvmatrisen: några av bilarna på en bana, svaret som JSON
+// till huvudprocessen. reseed per bil och bana gör att utfallet blir detsamma
+// som i en enda process.
 if (varvLevel) {
-  const level = ALL_LEVELS.find((l) => l.id === varvLevel);
-  const out = CAR_ORDER.map((id) => {
+  const level = LAP_LEVELS.find((l) => l.id === varvLevel), ids = process.argv[4].split(',');
+  const out = ids.map((id) => {
     const r = lapRun(CARS[id], id, level);
     return { name: `${CARS[id].name.padEnd(11)} ${level.name.padEnd(6)} 3 varv`, ok: r.ok, info: r.info };
   });
@@ -246,6 +257,25 @@ for (const id of CAR_ORDER) {
     const r = lapRun(def, id, level);
     check(`${tag} ${level.name.padEnd(6)} 3 varv`, r.ok, r.info);
   }
+}
+
+// Alla bilar på banorna i levels, fyra bilar per process och sex processer åt gången
+// (högst hälften av datorns kärnor, så att den går att använda under tiden).
+async function lapMatrix(levels) {
+  const self = fileURLToPath(import.meta.url), jobs = [], done = [];
+  for (const level of levels) for (let i = 0; i < CAR_ORDER.length; i += 4) jobs.push({ level, ids: CAR_ORDER.slice(i, i + 4), at: jobs.length });
+  const run1 = ({ level, ids }) => new Promise((resolve) => {
+    const p = spawn(process.execPath, [self, '--varv', level.id, ids.join(',')], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('close', (code) => {
+      try { if (code === 0) return resolve(JSON.parse(out)); } catch { /* faller igenom till felet nedan */ }
+      resolve([{ name: `Varvmatris ${level.name}`, ok: false, info: `arbetsprocessen för ${ids.join(', ')} slutade med kod ${code}` }]);
+    });
+  });
+  const queue = [...jobs], n = Math.max(1, Math.min(6, Math.floor(cpus().length / 2)));
+  await Promise.all(Array.from({ length: n }, async () => { while (queue.length) { const j = queue.shift(); done[j.at] = await run1(j); } }));
+  return done.flat();
 }
 
 // Tre varv med banföljaren. ok = i mål utan att lämna världen, fastna eller hoppa bakåt.
@@ -463,7 +493,7 @@ if (!only || only === 'stabilitet') {
 }
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
-const FIELD_LEVELS = [kitchen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+const FIELD_LEVELS = [kitchen, vaningen, saluhallen, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
 let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt
@@ -480,7 +510,7 @@ for (const level of FIELD_LEVELS) {
   });
   const vehicles = cars.map((c) => c.v);
   let resets = 0, t = 0, upside = 0, overtakes = 0;
-  const resetBy = {};
+  const resetBy = {}, resetAt = [];
   let lastOrder = cars.map((c) => c.racer.position).join();
   for (; t < 200 && !cars.every((c) => c.racer.finished); t += STEP) {
     for (const c of cars) c.v.update(STEP, race.canDrive ? c.ai.controls(c.v, STEP, vehicles) : { throttle: 0, steer: 0 });
@@ -494,7 +524,7 @@ for (const level of FIELD_LEVELS) {
       if (p.y < -2 || Math.abs(p.x) > lvl.half || Math.abs(p.z) > lvl.half || c.racer.stuckTime > 4 || c.racer.fell) {
         resets++;
         const k = c.v.def.id.replace(/-\d+$/, '');
-        resetBy[k] = (resetBy[k] || 0) + 1;
+        resetBy[k] = (resetBy[k] || 0) + 1; resetAt.push(`${p.x.toFixed(0)},${p.z.toFixed(0)}${c.racer.fell ? ' i glappet' : ''}`);
         const rp = race.respawnPose(c.racer);
         c.v.place({ ...rp, y: rp.y + 0.2 });
         race.resyncRacer(c.racer);
@@ -507,7 +537,7 @@ for (const level of FIELD_LEVELS) {
   const spread = times.length > 1 ? times[times.length - 1] - times[0] : 0;
   fieldResets += resets; fieldRuns++;
   check(`Fält 8 bilar ${level.name}`, done === 8 && resets <= 10 && upside < 120 * 8,
-    `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''}, bilsteg upp-och-ner ${upside}`);
+    `i mål ${done}/8, vinnare ${race.finishOrder[0]?.name} ${times[0]?.toFixed(1)} s, spridning ${spread.toFixed(1)} s, placeringsbyten ${overtakes}, återsättningar ${resets}${resets ? ` (${Object.entries(resetBy).map(([k, n]) => `${k} ${n}`).join(', ')}; vid ${[...new Set(resetAt)].join(' | ')})` : ''}, bilsteg upp-och-ner ${upside}`);
 }
 
 // 9b. Spärr mot försämring. Målet är noll återsättningar i ett fullt fält, som i spelet. Läget
@@ -1286,22 +1316,7 @@ if (!only || only === 'menyn') {
 // Varje bana körs i en egen process (`--varv <bana>`), tre åt gången, så att
 // hela matrisen tar omkring sju minuter i stället för tjugofem.
 if (!only) {
-  const PARALLEL = 3;
-  const self = fileURLToPath(import.meta.url);
-  const runLevel = (level) => new Promise((resolve) => {
-    const p = spawn(process.execPath, [self, '--varv', level.id], { stdio: ['ignore', 'pipe', 'inherit'] });
-    let out = '';
-    p.stdout.on('data', (d) => { out += d; });
-    p.on('close', (code) => {
-      try { if (code === 0) return resolve(JSON.parse(out)); } catch { /* faller igenom till felet nedan */ }
-      resolve([{ name: `Varvmatris ${level.name}`, ok: false, info: `arbetsprocessen slutade med kod ${code}` }]);
-    });
-  });
-  const queue = ALL_LEVELS.map((level, i) => ({ level, i }));
-  const perLevel = [];
-  const worker = async () => { while (queue.length) { const { level, i } = queue.shift(); perLevel[i] = await runLevel(level); } };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
-  for (const rows of perLevel) for (const r of rows) check(r.name, r.ok, r.info);
+  for (const r of await lapMatrix(ALL_LEVELS)) check(r.name, r.ok, r.info);
 }
 
 // Resultat
