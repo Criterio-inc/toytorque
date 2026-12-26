@@ -18,7 +18,7 @@ export const ROOMS = [
   { id: 'loft', x0: -23, x1: -7, z0: -17, z1: -7, H: 3.4, wall: ['boards', 0xd8d4c4], trim: null, floor: ['plank', 0xb09468], ceil: ['plankwall', 0xc8bca0], amb: [0.6, 0.6, 0.58], lamps: [[-20.6, -8.6], [-14.4, -13.6], [-10, -8.8], [-20.6, -15.2]].map(([x, z]) => ({ x, y: 2.8, z, col: [1.5, 1.35, 1.1], r: 3, bulb: true })) },
   { id: 'natbod', x0: -23, x1: -13, z0: -7, z1: 9, H: 3.2, wall: ['boards', 0x4a7078], trim: null, floor: ['plank', 0x74695c], ceil: ['plankwall', 0x7a6a54], amb: [0.44, 0.44, 0.42], lamps: [[-21.6, -4], [-14.6, -3], [-21.6, 1.6], [-14.6, 3.6], [-18.4, 7.8]].map(([x, z]) => ({ x, y: 2.6, z, col: glow, r: 2.7, bulb: true })) },
 ];
-export const KEYS = { WX, HZ, Z, SX, PX, plank: { up: 8.9, lip: 11.6, land: 12.9, h: 0.46 }, slip: { up: 7.6, top: 2.2, back: -0.4, down: -6.2, h: 0.5 }, ship: { x: 11.8, z: HZ, L: 7.8 }, boat: [-6.6, 10.75] };
+export const KEYS = { WX, HZ, Z, SX, PX, plank: { up: 7.4, lip: 10.6, land: 11.9, h: 0.42 }, slip: { up: 7.6, top: 2.2, back: -0.4, down: -6.2, h: 0.5 }, ship: { x: 11.8, z: HZ, L: 7.8 }, boat: [-6.6, 10.75] };
 const { plank: P, slip: S } = KEYS;
 export const WINDOWS = [...[-20, -15, -9.6, -4].map((at) => ({ along: 'x', c: 17, at, w: 1.0, h: 0.9, y: 1.7 })), ...[-19, -12].map((at) => ({ along: 'x', c: -17, at, w: 1.4, h: 1.3, y: 1.3 })), ...[-3, 3, 9, 15].map((at) => ({ along: 'x', c: -17, at, w: 1.5, h: 1.2, y: 2.3 })), ...[-3.6, 4.6].map((at) => ({ along: 'z', c: -23, at, w: 0.9, h: 0.8, y: 1.7 }))];
 
@@ -37,6 +37,7 @@ export const varvet = {
   floor: { size: 60 }, trackTheme: { covered: true, ownEdges: true, road: '#8a7a66', lineLift: 0.014 },
   track: {
     scale: 1, roadHalf: 1.65, spacing: 0.6, checkpoints: 14, lineMargin: 0.55, freeRoam: true, checkpointHalf: 2.4, barrierHeight: 0.13, barrierThick: 0.08,
+    aiLimit: [{ from: [4, Z], to: [14, Z], max: 8.5 }], // de snabbaste bilarna flög annars ut i kurvan efter landgången
     start: { x: -11, z: Z },
     corners: [
       { x: SX, z: Z, r: 3.8 }, { x: SX, z: HZ, r: 3.8 }, { x: -5.4, z: HZ, r: 5 }, { x: -10.6, z: -10.2, r: 5 }, { x: WX, z: -10.2, r: 3.6 },
@@ -45,7 +46,7 @@ export const varvet = {
     elevation: [{ at: [P.up, Z], y: 0 }, { at: [P.lip, Z], y: P.h, linear: true }, { at: [P.land, Z], y: 0 }, { at: [SX, S.up], y: 0 }, { at: [SX, S.top], y: S.h, linear: true }, { at: [SX, S.back], y: S.h }, { at: [SX, S.down], y: 0, linear: true }],
     gaps: [{ from: [P.lip, Z], to: [P.land, Z] }],
     airZones: [{ from: [P.up, Z], to: [15.4, Z] }, { from: [SX, S.top], to: [SX, -7] }],
-    shortcuts: [{ from: [2.6, Z], to: [1.8, HZ], via: [[PX, Z], [PX, -11.6]], r: 3.2, roadHalf: 1.25, ai: 0.25, freeRoam: true,
+    shortcuts: [{ from: [2.6, Z], to: [1.8, HZ], via: [[PX, Z], [PX, -11.6]], r: 3.2, roadHalf: 1.25, ai: 0.25, freeRoam: true, aiSpeed: 12, aiSlow: [{ at: [PX, -8], r: 3, speed: 7 }],
       elevation: [[8.7, 0], [7.4, -0.12], [5.2, -0.05], [3.2, -0.12], [1.0, -0.05], [-1.2, -0.12], [-3.4, -0.05], [-5.4, -0.12], [-6.6, 0]].map(([z, y]) => ({ at: [PX, z], y })) }],
   },
   statics: [],

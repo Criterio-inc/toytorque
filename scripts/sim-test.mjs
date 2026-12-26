@@ -8,7 +8,6 @@ import { Vehicle } from '../src/vehicle/vehicle.js';
 import { CARS, CAR_ORDER, CLASSES, toMph, carStats, carsInClass } from '../src/vehicle/carDefs.js';
 import { buildLevel } from '../src/level/levelBuilder.js';
 import { buildTrackData } from '../src/track/track.js';
-import { kitchen } from '../src/level/kitchen.js';
 import { vaningen } from '../src/level/vaningen.js';
 import { saluhallen } from '../src/level/saluhallen.js';
 import { ormen } from '../src/level/ormen.js';
@@ -23,8 +22,6 @@ import { tradgarden } from '../src/level/tradgarden.js';
 import { leksaksaffaren } from '../src/level/leksaksaffaren.js';
 import { museet } from '../src/level/museet.js';
 import { kvarteret } from '../src/level/kvarteret.js';
-import { skejtparken } from '../src/level/skejtparken.js';
-import { supermarket } from '../src/level/supermarket.js';
 import { provbana } from '../src/level/provbana.js';
 import { angen } from '../src/level/angen.js';
 import { Race } from '../src/race/race.js';
@@ -100,7 +97,7 @@ function run(world, car, seconds, ctrl) {
   return { minUp };
 }
 
-const ALL_LEVELS = [kitchen, vaningen, saluhallen, ormen, granden, verkstaden, varvet, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken];
+const ALL_LEVELS = [vaningen, saluhallen, ormen, granden, verkstaden, varvet, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret];
 // Kurs (gir) ur rotationen och glidvinkel ur farten, i markplanet
 function headingOf(car) {
   const r = car.body.rotation();
@@ -497,7 +494,7 @@ if (!only || only === 'stabilitet') {
 }
 
 // 9. Fullt fält: 8 datorförare på varje nivå ska alla gå i mål utan kaos
-const FIELD_LEVELS = [kitchen, vaningen, saluhallen, ormen, granden, verkstaden, varvet, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, supermarket, skejtparken, ...EDITOR_LEVELS, provbana];
+const FIELD_LEVELS = [vaningen, saluhallen, ormen, granden, verkstaden, varvet, lagret, spokstaden, kryssaren, tradgarden, leksaksaffaren, museet, kvarteret, ...EDITOR_LEVELS, provbana];
 let fieldResets = 0, fieldRuns = 0;
 for (const level of FIELD_LEVELS) {
   if (only && only !== 'falt' && only !== level.id && !(only === 'topografi' && level === provbana)) continue; // kör: npm test falt
@@ -723,7 +720,7 @@ if (!only || only === 'genvag') {
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [supermarket, ['hyllorna']], [lagret, ['facket']]]) {
+  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']]]) {
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
       const rs = runs(withChance(level, k)), r = median(rs);
@@ -864,14 +861,16 @@ if (!only || only === 'dosering') {
   const flat = lapBank(0), banked = lapBank(15);
   check('Dosering snabbare', banked.best < flat.best && banked.resets === 0 && flat.resets === 0,
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
-  // Nivåerna: minst en doserad kurva och verklig höjdskillnad
+  // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
+  // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;
     for (let i = 0; i < T.N; i++) { maxBank = Math.max(maxBank, Math.abs(T.bank[i])); lo = Math.min(lo, T.pts[i].y); hi = Math.max(hi, T.pts[i].y); }
-    return { name: level.name, deg: (maxBank * 180) / Math.PI, rise: hi - lo };
+    return { name: level.name, plan: PLAN.includes(level.id), deg: (maxBank * 180) / Math.PI, rise: hi - lo };
   });
-  check('Nivåer: dosering och höjd', info.every((r) => r.deg >= 10 && r.deg <= 25.01 && r.rise >= 0.5), info.map((r) => `${r.name} ${r.deg.toFixed(0)}°/${r.rise.toFixed(2)} m`).join(', '));
+  check('Nivåer: dosering och höjd', info.every((r) => (r.plan ? r.rise >= 0.35 : r.deg >= 10 && r.rise >= 0.5) && r.deg <= 25.01), info.map((r) => `${r.name} ${r.deg.toFixed(0)}°/${r.rise.toFixed(2)} m`).join(', '));
 }
 
 // 14. Trappan mellan våningarna: en långsam bil som kryper över kanten
@@ -1090,14 +1089,14 @@ if (!only || only === 'korhjalp') {
   // Regler: ingen hjälp ändrar ingenting, för hög fart inför en kurva bromsar
   const same = { throttle: 1, steer: 0.3 };
   const off = helpControls(same, { grounded: 4 }, { trackIndex: 0 }, { lineSpeed: [1] }, 0) === same;
-  for (const level of [kitchen, kvarteret]) {
+  for (const level of [vaningen, kvarteret]) {
     const a = drive(level, 0), b = drive(level, 1);
     check(`Körhjälp ${level.name}`, off && b.done && b.resets === 0 && b.wall < 3 && b.wall < a.wall * 0.5 && b.time < a.time,
       `utan broms- och styrhjälp ${a.time.toFixed(0)} s, väggkontakt ${a.wall.toFixed(1)} s, återsatt ${a.resets}; med Mycket ${b.time.toFixed(0)} s, väggkontakt ${b.wall.toFixed(1)} s, återsatt ${b.resets}`);
   }
 }
 
-// 11h. Sidovägar som bara spelaren tar: husdjursluckan och altanen i Köket,
+// 11h. Sidovägar som bara spelaren tar:
 // kartongen på Lagret och avloppsröret på Kvarteret (kör: npm test sidovagar)
 if (!only || only === 'sidovagar') {
   const { helpControls } = await import('../src/vehicle/driveHelp.js');
@@ -1120,38 +1119,6 @@ if (!only || only === 'sidovagar') {
     };
     return { T, race, car, racer, step, toward };
   };
-
-  // Köket. Utan styrning följer bilen vägen förbi luckan. Ett tryck åt vänster
-  // efter matbordet och körhjälpen siktar genom luckan. Sedan över altanen
-  // (mållinjen räknas där ute), in genom pardörrarna och vidare runt banan.
-  {
-    const from = { x: 4, z: 3, heading: 0 };
-    const a = setup(kitchen, from);
-    for (let t = 0; t < 5; t += STEP) a.step({ throttle: 1, steer: 0 });
-    const stays = a.car.position.z < 13.6 && a.car.position.x < 2;
-
-    const b = setup(kitchen, from);
-    let t = 0, flapT = -1, maxY = 0;
-    for (; t < 8 && b.car.position.z < 14.8; t += STEP) { const z = b.car.position.z; b.step({ throttle: 1, steer: z > 6.6 && z < 7.4 ? 1 : 0 }); maxY = Math.max(maxY, b.car.position.y); }
-    const through = b.car.position.z >= 14.8 && Math.abs(b.car.position.x - 4) < 0.5;
-    flapT = t;
-    const wps = [[0, 17.2], [-9, 16.6], [-11.4, 15.8], [-12.6, 14.0], [-14.6, 12.2]];
-    let w = 0;
-    for (; t < 30 && w < wps.length; t += STEP) {
-      const p = b.car.position;
-      if (Math.hypot(wps[w][0] - p.x, wps[w][1] - p.z) < 1.0) { w++; continue; }
-      const st = b.toward(...wps[w]);
-      b.step({ throttle: Math.abs(st) > 0.6 ? 0.25 : 0.7, steer: st }); // lugnt i svängarna, däcket är smalt
-    }
-    const lineOnDeck = b.racer.started && b.racer.nextCp >= 1;
-    const cp0 = b.racer.nextCp;
-    for (; t < 45 && b.racer.nextCp < cp0 + 3; t += STEP) {
-      const i = Math.max(0, b.racer.trackIndex), tp = b.T.poseAt((i + Math.round(4 / b.T.spacing)) % b.T.N, 0);
-      b.step({ throttle: 1, steer: b.toward(tp.x, tp.z) });
-    }
-    check('Köket: luckan och altanen', stays && through && w === wps.length && lineOnDeck && b.racer.nextCp >= cp0 + 3 && b.racer.stuckTime < 2,
-      `utan styrning ${stays ? 'kvar på vägen' : 'FEL: lämnar vägen'}, genom luckan ${through ? 'efter ' + flapT.toFixed(1) + ' s' : 'FEL'}, altanen ${w}/${wps.length} punkter, mållinjen ${lineOnDeck ? 'räknas' : 'FEL'}, kontrollpunkt ${b.racer.nextCp} efter ${t.toFixed(0)} s`);
-  }
 
   // Lagret: ett tryck åt höger norrut i gång 12, så siktar körhjälpen ut
   // genom öppningen, genom den tomma kartongen och tillbaka in på vägen.
@@ -1257,8 +1224,8 @@ if (!only || only === 'minne') {
   const kept = R.bestLap('lagret', 1), car = R.loadRecords().lagret.car;
   const rebuilt = R.recordLap('lagret', 40, 'rasket', 2); // ombyggd bana: gammalt rekord gäller inte
   const oldLayout = R.bestLap('lagret', 1), newLayout = R.bestLap('lagret', 2);
-  const nope = R.recordLap('kitchen', 0, 'rasket', 1);
-  store['revolt.records'] = '{"lagret":{"lap":"x"},"kitchen":{"lap":-1},"museet":{"lap":20,"layout":"a"},"skejtparken":[1]}';
+  const nope = R.recordLap('vaningen', 0, 'rasket', 1);
+  store['revolt.records'] = '{"lagret":{"lap":"x"},"vaningen":{"lap":-1},"museet":{"lap":20,"layout":"a"},"ormen":[1]}';
   const bad = R.loadRecords();
   const recOk = a.improved && !b.improved && b.best === 30 && c.improved && kept === 28 && car === 'nallen' && rebuilt.improved && oldLayout == null && newLayout === 40
     && !nope.improved && Object.keys(bad).join() === 'museet' && bad.museet.layout === 1;

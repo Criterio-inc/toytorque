@@ -63,7 +63,7 @@ export const saluhallen = {
     elevation: [{ at: [KEYS.dock.up, CZ], y: 0 }, { at: [KEYS.dock.top, CZ], y: 0.45, linear: true }, { at: [WX, KEYS.dock.lip], y: 0.45 }, { at: [WX, KEYS.dock.land], y: 0 }],
     gaps: [{ from: [WX, KEYS.dock.lip], to: [WX, KEYS.dock.land] }],
     airZones: [{ from: [WX, -7], to: [WX, 2] }],
-    shortcuts: [{ from: [4.2, -12], to: [WX, 7.4], via: [[-1.8, -9.6], [-2.4, 3], [-13, 3.4]], r: 3.3, roadHalf: 1.3, ai: 0.25, freeRoam: true }],
+    shortcuts: [{ from: [4.2, -12.2], to: [WX, 7.4], via: [[-1.6, -8.6], [-4.6, 2.0], [-14, 3.2]], r: 5, roadHalf: 1.3, ai: 0.25, freeRoam: true }],
   },
   statics: [],
   props: [

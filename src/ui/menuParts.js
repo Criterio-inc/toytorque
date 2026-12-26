@@ -15,16 +15,19 @@ import { loadObject } from '../util/saved.js';
 
 export const CLASSES = ['Rookie', 'Amateur', 'Advanced', 'Semi-Pro', 'Pro'];
 export const BLURB = {
+  vaningen: 'Våningen. En stor lägenhet, rum för rum: hallen, barnkammaren med leksakståget, sovrummet under lakanskojan, biblioteket, det smala köket och rakt in under matsalsbordet. Genvägen går över badrummets hala kakel.',
+  saluhallen: 'Saluhallen. Trånga gångar mellan frukt, blommor, ost och fisk. Därefter genom kylrummet och ett hopp från lastkajen. Genvägen går bakom kulisserna, genom lagret.',
+  ormen: 'Ormen. En nedsänkt skejtränna som slingrar sig genom parken. Kör högt på de välvda väggarna, hoppa nerför trappan och håll farten genom betongröret.',
+  granden: 'Gränden. En gammal stadskärna i skymning, med upplysta skyltfönster, torget, den låga vinkällaren, bakgården och trappan ner igen. Genvägen går rakt genom bageriet.',
+  verkstaden: 'Verkstaden. Under veteranbilarna på lyftarna, mellan däcktravarna, ut på skrotgården, genom lackboxen och in under skrivbordet på kontoret. Genvägen går ner i smörjgropen.',
+  varvet: 'Varvet. Ett träbåtsvarv vid vattnet: genom båthuset, ut på bryggan, upp för slipen, under skutan i varvshallen och bort genom segelloftet. Genvägen går över flytbryggan, och den är både smal och gungig.',
   lagret: 'Leksakslagret. Breda gångar utan påkörningsskydd, där pallställen är kanterna. Ett hopp från en körbrygga, en tom kartong att köra igenom och en genväg genom ett tomt fack under truckens pall.',
-  kitchen: 'Köket. Ett stort kök med matsal i riktig skala: längs bänkskåpen förbi spisen och kylen, hopp över kokböckerna, runt köksön med barstolarna och rakt in under matbordet mellan stolsbenen. Inga lister på golvet: möblerna är kanterna. Den som vågar tar luckan i köksdörren och en sväng över altanen.',
   spokstaden: 'Spökstaden. Öppen öken utan kantvallar: västerngatan, ner genom bäckens ravin, sandvallen och upp på den smala åsen med stup åt båda sidor, och sist gruvtunneln. Ladan är en genväg.',
   kryssaren: 'Kryssaren. Kappkörning på öppet däck mellan relingen och däckshuset, upp till soldäcket och genom promenaden.',
   tradgarden: 'Trädgården. Palmhuset på riktigt kuperad mark: uppför slänten till den höga terrassen, ner i hålvägen och under stenbron, och sedan över samma bro ett halvt varv senare. Två doserade kurvor och låga häckar i svängarna.',
   leksaksaffaren: 'Leksaksaffären. Nattöppet bland hyllorna utan kantvallar: regnbågsrampen, borgtunneln vid roboten och hoppet.',
   museet: 'Museet. Nattligt museum där montrarna och pelarna är kanterna: dinosaurien, Egyptensalen, hoppet över det svarta hålet och rulltrappan upp till galleriet.',
-  skejtparken: 'Skejtparken. Öppen bana i parken utan kantvallar: bordshopp, S-kurvan över puckeln, stora hoppet och sedan uppför till platån med skålen. Därifrån bär det brant nedför.',
   kvarteret: 'Kvarteret. Villagatan i solsken utan höga kantstenar: gena över gräsremsan om du vågar, men akta brevlådorna, staketen och träden. Den branta backen uppför Oak Avenue, rondellen på kullen och nerför bakgården. Genvägen går genom garaget.',
-  supermarket: 'Supermarketen. Hyllgångar utan kantvallar, där gondolerna, frysdiskarna och backstaplarna är kanterna. Kampanjhopp, lastkajen och det hala frysrummet.',
 };
 export const SETTINGS_KEY = 'revolt.settings';
 // Utvecklarläget (lås upp allt) visas bara med ?dev=1 i adressen: i spelarens meny låg det tre tryck från startmenyn

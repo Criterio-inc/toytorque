@@ -13,8 +13,11 @@ export function buildTrackPhysics(world, RAPIER, data) {
 
 function physicsFor(world, RAPIER, data, body) {
   const road = roadGeometry(data);
+  // Skarvarna mellan trianglarna räknas bort. Annars kan en bil som landar på nosen
+  // tvärstanna mot en skarv mitt i en slät väg. På terräng bär marken vägen, och där
+  // välte bilarna i stället när marken stack upp vid kanten.
   world.createCollider(
-    RAPIER.ColliderDesc.trimesh(road.pos, road.idx).setFriction(1).setCollisionGroups(groups(G.WORLD)),
+    RAPIER.ColliderDesc.trimesh(road.pos, road.idx, data.terrain ? undefined : RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(1).setCollisionGroups(groups(G.WORLD)),
     body
   );
   const sides = sideGeometry(data);

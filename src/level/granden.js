@@ -44,7 +44,7 @@ export const granden = {
     elevation: [{ at: [WX, st.up], y: 0 }, { at: [WX, st.top], y: st.h, linear: true }, { at: [WX, st.lip], y: st.h }, { at: [WX, st.land], y: 0 }],
     gaps: [{ from: [WX, st.lip], to: [WX, st.land] }],
     airZones: [{ from: [WX, st.top], to: [WX, 1.5] }],
-    shortcuts: [{ from: [17.4, 2.2], to: [-6.5, -8.6], via: [[14, -1], [1.2, -1], [0.6, -8.4]], r: 3.2, roadHalf: 1.25, ai: 0.25, freeRoam: true }],
+    shortcuts: [{ from: [17.9, 2.6], to: [-6.5, -8.6], via: [[15.9, -1.2], [2.2, -1.2], [0.2, -8.5]], r: 4.2, roadHalf: 1.25, ai: 0.25, freeRoam: true }],
   },
   statics: [],
   props: [{ kind: 'ball', at: 0.24, lateral: 1.3, color: 0xc0392b }, { kind: 'can', at: 0.52, lateral: 1.3, color: 0x8a9296 }, { kind: 'can', at: 0.522, lateral: 1.1, color: 0x8a9296 }, { kind: 'carton', at: 0.7, lateral: -1.3 }],
