@@ -113,3 +113,5 @@ export const EDGES = {
 };
 const board = (key, w = 1.2, y = 2.2) => ({ w, h: w / 2, y, draw(F) { F.box('wood', w + 0.08, w / 2 + 0.08, 0.03, 0, 0, 0.012, rgb(0x3a2614)); sign(F, key, w, 0, 0, 0.03); } });
 export const HANGINGS = { frukt: [board('s1'), board('s2')], blom: [board('s5')], ost: [board('s6', 1.2, 2.4), board('s3', 1.2, 2.4)], fisk: [board('s4', 1.3, 2.4), board('tava3', 0.8, 1.9)], kyl: [{ ...board('rok', 0.6, 1.8), max: 3 }], last: [{ ...board('kaj', 1.2, 2.4), max: 3 }], bakom: [] };
+// Varor som också passar på Grändens torg
+export const GOODS = { stall1: EDGES.frukt[0], stall2: EDGES.frukt[1], flowers: flowerStall, step: flowerStep, pail: pail(0x9aa2a4), veg: vegCrate(0), veg2: vegCrate(3), cabbage, milk, can, wheelie, trolley };

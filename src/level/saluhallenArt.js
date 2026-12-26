@@ -6,7 +6,7 @@ import { SITE, checkMaterial } from './siteSurface.js';
 import { std } from './surfaceKit.js';
 import { roomCtx, box, rod, lathe, rgb, solid } from './roomKit.js';
 import { openPlan, buildRooms, hangWalls, casing } from './roomPlan.js';
-import { layRoad, dressRaised, fillWalls, fillEdges, guardEdges } from './roadside.js';
+import { layRoad, layBorder, dressRaised, fillWalls, fillEdges, guardEdges } from './roadside.js';
 import { ROOMS, WINDOWS, KEYS as K } from './saluhallen.js';
 import * as I from './saluhallenItems.js';
 
@@ -39,7 +39,7 @@ export function buildSaluhallen({ scene, world, RAPIER, track, night }) {
   if (C.B) {
     for (const w of WINDOWS) { const s = w.c > 0 ? 1 : -1, x = w.along === 'x', z = w.c - s * 0.15; addWindow(C, { x: x ? w.at : z, z: x ? z : w.at, rotY: x ? (s > 0 ? PI : 0) : -s * PI / 2, w: w.w, h: w.h, sill: w.y, mullions: 3 }); }
     layRoad(C, track, (room, i, T) => T === track && T.pts[i].y < 0.012 && ROAD[room.id] && { key: ROAD[room.id], col: 0xffffff });
-    borders(C, track);
+    layBorder(C, track, (room) => ROAD[room.id] && [[0.1, 0.2, EDGE[room.id]], [0.27, 0.05, 0xd8c8a4]]);
     for (const room of ROOMS) { if (!room.ceil) glassRoof(C, room); for (const l of room.lamps) I.hallLamp(C, l, room, glow(C, 1.1)); }
   }
   dock(C, track);
@@ -50,18 +50,6 @@ export function buildSaluhallen({ scene, world, RAPIER, track, night }) {
   hangWalls(C, walls, I.HANGINGS, rng(15), { windows: WINDOWS, t: 0.3 });
   C.B?.flush(C.scene);
   return [];
-}
-
-// Mörk bård på gångens båda sidor, som i hallens gamla klinkergolv
-function borders(C, track) {
-  for (let i = 0; i < track.N; i++) {
-    const j = (i + 1) % track.N, a = track.pts[i], b = track.pts[j]; if (a.y > 0.012 || b.y > 0.012) continue;
-    const room = ROOMS.find((r) => a.x >= r.x0 && a.x <= r.x1 && a.z >= r.z0 && a.z <= r.z1); if (!room || !ROAD[room.id]) continue;
-    for (const s of [-1, 1]) for (const [o, w, c] of [[track.roadHalf - 0.1, 0.2, EDGE[room.id]], [track.roadHalf - 0.27, 0.05, 0xd8c8a4]]) {
-      const n0 = track.normals[i], n1 = track.normals[j], P = [], at = (p, n, q) => [p.x + n.x * q * s, 0.0105, p.z + n.z * q * s], g = new THREE.BufferGeometry(), A = at(a, n0, o - w / 2), B = at(a, n0, o + w / 2), D = at(b, n1, o + w / 2), E = at(b, n1, o - w / 2);
-      P.push(...(s > 0 ? [...B, ...A, ...E, ...B, ...E, ...D] : [...A, ...B, ...E, ...B, ...D, ...E])); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(18).fill(0).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3)); C.B.add('floor', g, rgb(c));
-    }
-  }
 }
 
 // Öppningarna: järnbågar med skylt i hallen, plastridåer mot kylrummet och kajen
