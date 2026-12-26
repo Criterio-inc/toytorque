@@ -1,235 +1,56 @@
-import {
-  SHIP, HOUSE, halfWidth, hullEdge, offsetPolyline, makeSea, makeHull, makeRailings, makeSuperstructure,
-  addPortholes, addLifeboats, addDeckChairs, addLifeRings, addDeckGear, addLane,
-  addForepeak, addCaptainsCorner, addLuggage, addDeckEdges,
-} from './shipArt.js';
-import { addBeachBall } from './warehouseArt.js';
+import { buildKryssaren } from './kryssarenArt.js';
 
 // ---------------------------------------------------------------------------
-// Nivå: Kryssaren. Promenaddäcket på en stor kryssare i riktig skala (meter).
-// Banan går runt överbyggnaden: styrbordsrakan med ett hopp under livbåtarna,
-// runt fören, babordsrakan under promenaddäckets tak och upp på akterdäcket
-// (förbi poolen) via två plankramper. Havet ligger åtta meter under.
-// Genvägen skär av stäven genom förpikens täckta passage, babordsrakan har
-// ett bordshopp och promenaden kantas av blomlådor i stället för vallar.
-// Vid starten står kaptenens podium med jätteankaret.
-// Banan är öppen: relingen och däckshuset är kanterna.
+// Nivå: Kryssaren. En gammal ångare till sjöss i låg sol: promenaddäcket under
+// livbåtarna, hoppet från lastluckan ut på soldäcket, matsalen under de dukade
+// borden, byssan, maskinrummet och hyttkorridoren tillbaka till däck.
+//
+// Genvägen går genom tvättstugan, i slalom mellan lakan på tork.
 // ---------------------------------------------------------------------------
 
-const Z = 11;       // rakornas avstånd från mittlinjen
-const J = 4;        // hoppkanten på styrbordsrakan
-const J2 = 21;      // hoppkanten på babordsrakan (körs mot −x)
-const FX = 48.4;    // förpikens tunnel: genvägen tvärs över fördäcket
-const SUN = [16, 30, 11]; // solens riktning (används även av havet)
-const POOL = { x0: -50.6, x1: -45.6, z0: -4.2, z1: 4.2 };
+const Z = 13, SX = 19.2, NZ = -13.4, WX = -19.4;
+const lamp = (x, y, z, col, r = 3, kind = 'none') => ({ x, y, z, col, r, kind });
+const warm = [2.0, 1.35, 0.72], white = [1.5, 1.6, 1.6], glow = [2.2, 0.95, 0.4], brass = [2.0, 1.2, 0.6];
+export const ROOMS = [
+  { id: 'prom', x0: -23.5, x1: 10, z0: 8.6, z1: 17, H: 3.5, wall: ['nitat', 0xe4e0d4], dado: null, trim: ['lacquer', 0xd8d2c2], floor: ['plank', 0xa88a64], ceil: null, amb: [0.8, 0.76, 0.7], lamps: [], out: true },
+  { id: 'sol', x0: 10, x1: 23.5, z0: 1, z1: 17, H: 3.5, floor: ['plank', 0xb0946c], ceil: null, amb: [0.88, 0.84, 0.78], lamps: [], out: true },
+  { id: 'mat', x0: 10, x1: 23.5, z0: -17, z1: 1, H: 4.2, wall: ['wall', 0xd8c8a4], dado: ['wood', 0x7a4a28, 1.2], trim: ['wood', 0x5e3820], floor: ['parquet', 0xa87850], ceil: ['wall', 0xe0d4b8], amb: [0.42, 0.36, 0.3], lamps: [lamp(16.6, 2.7, -1.6, warm, 3.2, 'krona'), lamp(18.8, 2.7, -8.6, warm, 3.4, 'krona'), lamp(12.4, 2.5, -10.4, warm, 2.8, 'krona'), lamp(18.6, 2.7, -14.2, warm, 3.2, 'krona')] },
+  { id: 'byssa', x0: -4.4, x1: 10, z0: -17, z1: -6.6, H: 3.2, wall: ['tile', 0xdfe6e2], dado: null, trim: ['steel', 0x9aa4a6], floor: ['concrete', 0x8c9490], ceil: ['wall', 0xd8dcd6], amb: [0.5, 0.52, 0.52], lamps: [[7.6, -10.6], [4, -15.6], [0.4, -13.8], [-2.2, -7.8]].map(([x, z]) => lamp(x, 2.7, z, white, 3, 'ror')) },
+  { id: 'maskin', x0: -23.5, x1: -4.4, z0: -17, z1: -6.6, H: 4.0, wall: ['nitat', 0x5c6e68], dado: ['nitat', 0x8a3c28, 1.0], trim: ['steel', 0x4a4e50], floor: ['concrete', 0x5c5a56], ceil: ['nitat', 0x3e4644], amb: [0.36, 0.32, 0.3], lamps: [lamp(-7, 2.4, -8.6, glow, 3, 'bur'), lamp(-10.6, 2.4, -16, warm, 3, 'bur'), lamp(-14.4, 2.2, -10, glow, 3.4, 'bur'), lamp(-21.6, 2.4, -15.8, warm, 3, 'bur'), lamp(-22.2, 2.4, -9, glow, 3, 'bur')] },
+  { id: 'hytt', x0: -23.5, x1: -10, z0: -6.6, z1: 8.6, H: 3.0, wall: ['wood', 0x7a3420], dado: null, trim: ['wood', 0x5a2416], floor: ['parquet', 0x9a6040], ceil: ['wall', 0xd8c8a8], amb: [0.38, 0.3, 0.26], lamps: [[-22.4, -4.6], [-16.6, -4.4], [-11.4, -1.6], [-16.4, 1.2], [-21.4, 1.4], [-16.6, 6.4], [-22, 6.6]].map(([x, z]) => lamp(x, 2.35, z, brass, 2.6, 'plafond')) },
+  { id: 'tvatt', x0: -10, x1: 10, z0: -6.6, z1: 8.6, H: 3.2, wall: ['tile', 0xc4d6da], dado: null, trim: ['lacquer', 0xe8ecea], floor: ['concrete', 0x9aa4a4], ceil: ['wall', 0xdce0dc], amb: [0.5, 0.52, 0.54], lamps: [[7, -4], [3.4, 2.6], [-1.4, -3.4], [-5, 2.8]].map(([x, z]) => lamp(x, 2.7, z, white, 3, 'ror')) },
+];
+// luc: lastluckan med hoppet. tables: de dukade långborden tvärs över vägen i matsalen
+export const KEYS = { Z, SX, NZ, WX, luc: { up: 3.4, lip: 6.4, land: 8.1, h: 0.46 }, boats: [-20.4, -14.2, -8, -1.8], tables: [[SX, -1.6], [14.2, -9.6]], pool: { x0: 11.6, x1: 16.2, z0: 2.6, z1: 9.4 } };
+const { luc: L } = KEYS;
 
 export const kryssaren = {
-  id: 'kryssaren',
-  name: 'Kryssaren',
-  layout: 2, // öppen bana sedan 2026-11-23: äldre spökbilar gäller inte
-  laps: 3,
-  sky: 0x9cc8ea,
-  skyGradient: ['#2a6cbd', '#d3e8f4', '#9cc6e0'],
-  fog: { near: 120, far: 320, color: 0xd3e8f4 },
-  skyDome: { top: 0x1a62c8, horizon: 0xa9d4f2, cloud: 0xffffff, cloudShade: 0x9db3cf, coverage: 0.42 },
-  look: { ao: 0 }, // hörnskuggorna syns inte i dagsljus utomhus men kostar mest av allt
-  lighting: {
-    sun: { color: 0xfff3de, intensity: 3.1, offset: SUN },
-    hemi: { sky: 0xbddcff, ground: 0x8a6a48, intensity: 0.55 },
-    shadow: { range: 22, size: 3072 },
-    exposure: 1.0,
-    envIntensity: 0.6,
+  id: 'kryssaren', name: 'Kryssaren', layout: 3, laps: 3,
+  indoor: { x0: -23.5, x1: 23.5, z0: -17, z1: 17, H: 4 }, framed: 0.9,
+  sky: 0xf4d8b0, fog: { near: 120, far: 460, color: 0xf0d4ac },
+  skyDome: { top: 0x3a86d6, horizon: 0xffe4bc, cloud: 0xfff4e2, cloudShade: 0xe4c4aa, coverage: 0.34 },
+  lighting: { sun: { color: 0xffd8a0, intensity: 3.6, offset: [7, 9, 12] }, hemi: { sky: 0xf0ecdf, ground: 0x9a8468, intensity: 1.25 }, exposure: 1.0, envIntensity: 0.45, shadow: { at: [0, 0], range: 30, size: 4096 } },
+  look: { ao: 0, contrast: 1.12, saturation: 1.04, bloom: 0.32, vignette: 0.22, sharpen: 0.1 },
+  evening: {
+    sky: 0x182444, fog: { near: 60, far: 300, color: 0x1e2c4c }, skyDome: { top: 0x0e1838, horizon: 0x6a5a78, cloud: 0x4a4a6a, cloudShade: 0x1e2238, coverage: 0.35 },
+    look: { ao: 0, contrast: 1.12, bloom: 0.42, warmth: 0.02 },
+    lighting: { sun: { color: 0x9fb4ff, intensity: 0.9, offset: [7, 12, 12] }, hemi: { sky: 0xffe2c0, ground: 0x6a5c4c, intensity: 0.95 }, exposure: 1.0, envIntensity: 0.28, envFromSky: false, shadow: { at: [0, 0], range: 30, size: 3072 } },
   },
-  floor: { size: 160 },
-
+  floor: { size: 60 }, trackTheme: { covered: true, ownEdges: true, road: '#a07a50', lineLift: 0.014 },
   track: {
-    scale: 1,
-    roadHalf: 1.6,
-    spacing: 0.6,
-    checkpoints: 16,
-    barrierHeight: 0.18,
-    barrierThick: 0.1,
-    start: { x: 26, z: -Z }, // efter hoppet: första varvet når hoppet i full fart
-    // Styrbord (−z) mot fören, runt stäven, babord akterut, runt aktern
+    scale: 1, roadHalf: 1.65, spacing: 0.6, checkpoints: 14, lineMargin: 0.55, freeRoam: true, checkpointHalf: 2.4, barrierHeight: 0.13, barrierThick: 0.08,
+    start: { x: -11, z: Z },
     corners: [
-      { x: 50, z: -Z, r: 8 },
-      { x: 61, z: 0, r: 7 },
-      { x: 50, z: Z, r: 8 },
-      { x: -54, z: Z, r: 6 },
-      { x: -54, z: -Z, r: 6 },
+      { x: SX, z: Z, r: 3.7 }, { x: SX, z: -3.4, r: 4 }, { x: 14.2, z: -6.8, r: 3.6 }, { x: 14.2, z: NZ, r: 3.7 }, { x: 6.4, z: NZ, r: 4.6 }, { x: 1.6, z: -10, r: 4.6 },
+      { x: -4.6, z: -10, r: 4.6 }, { x: -9.2, z: NZ, r: 4.6 }, { x: WX, z: NZ, r: 3.7 }, { x: WX, z: -2.6, r: 3.8 }, { x: -13.6, z: 1, r: 3.8 }, { x: WX, z: 4.6, r: 3.8 }, { x: WX, z: Z, r: 3.7 },
     ],
-    elevation: [
-      // Rampen upp på akterdäcket (babord) och ner igen (styrbord)
-      { at: [-31, Z], y: 0 },
-      { at: [SHIP.sunX, Z], y: SHIP.sunY },
-      { at: [SHIP.sunX, -Z], y: SHIP.sunY },
-      { at: [-31, -Z], y: 0 },
-      // Lastluckan på styrbordsrakan: uppför, krön och nedför
-      { at: [-27, -Z], y: 0 },
-      { at: [-19.5, -Z], y: 0.6 },
-      { at: [-12.5, -Z], y: 0 },
-      // Hoppet: rak ramp ända ut i kanten, glapp, landning nedför
-      { at: [J - 8.5, -Z], y: 0 },
-      { at: [J - 5.5, -Z], y: 0.06 },
-      { at: [J, -Z], y: 0.46, linear: true },
-      { at: [J + 1.2, -Z], y: 0.32, linear: true },
-      { at: [J + 4, -Z], y: 0.14, linear: true },
-      { at: [J + 9.5, -Z], y: 0 },
-      // Andra hoppet: ett bordshopp utan glapp på babordsrakan efter fören
-      // (genvägens påfart ligger nära, så långsamma bilar får rulla över)
-      { at: [J2 + 8.5, Z], y: 0 },
-      { at: [J2 + 5.5, Z], y: 0.06 },
-      { at: [J2, Z], y: 0.46, linear: true },
-      { at: [J2 - 1.4, Z], y: 0.42, linear: true },
-      { at: [J2 - 6.5, Z], y: 0.15, linear: true },
-      { at: [J2 - 12.5, Z], y: 0 },
-    ],
-    gaps: [{ from: [J, -Z], to: [J + 1.2, -Z] }],
-    // Runt stäven lutar fördäcket inåt (doserad kurva)
-    bank: [{ at: [61, 0], deg: 15, fade: 6 }],
-    // Öppen bana: relingen, däckshuset, blomlådorna, kistorna och
-    // solstolarna är kanterna. Hoppen och ramperna upp på akterdäcket har
-    // räcken; lastluckan och fördäckets doserade kurva sluttar ner mot däcket.
-    freeRoam: true,
-    checkpointHalf: 5,
-    closed: [
-      { from: [J - 8.5, -Z], to: [J + 9.5, -Z] },
-      { from: [J2 + 8.5, Z], to: [J2 - 12.5, Z] },
-      { from: [-31, Z], to: [SHIP.sunX, Z] },
-      { from: [SHIP.sunX, -Z], to: [-31, -Z] },
-    ],
-    embank: [
-      { from: [-27, -Z], to: [-12.5, -Z], slope: 2.5 },
-      { from: [53, -8], to: [53, 8], slope: 2.5 },
-    ],
-    // Genväg tvärs över fördäcket genom förpikens tunnel (skär av stäven)
-    shortcuts: [{
-      from: [27, -Z], to: [31, Z],
-      via: [[38, -9.4], [45.5, -7.4], [FX, -2.6], [FX, 2.6], [45.5, 7.4], [38, 9.4]],
-      r: 7, roadHalf: 1.35, ai: 0.35,
-      // Inga vallar där genvägen delar sig från banan (däcket bär bilarna)
-      gaps: [{ from: [27.3, -10.95], to: [42.5, -8.2] }, { from: [42.5, 8.2], to: [31.3, 10.95] }],
-    }],
+    elevation: [{ at: [L.up, Z], y: 0 }, { at: [L.lip, Z], y: L.h, linear: true }, { at: [L.land, Z], y: 0 }],
+    gaps: [{ from: [L.lip, Z], to: [L.land, Z] }],
+    airZones: [{ from: [L.up, Z], to: [14.6, Z] }],
+    aiLimit: [{ from: [0, Z], to: [14, Z], max: 7.6 }], // annars hinner de snabbaste inte bromsa före kurvan vid poolen
+    shortcuts: [{ from: [16.9, -5], to: [-16.2, 2.6], via: [[11.6, -4.2], [6.6, -2], [3, 2.2], [-1.6, 1.6], [-4.4, -2.2], [-9.6, 0.4]], r: 2.6, roadHalf: 1.15, ai: 0.25, freeRoam: true, aiSpeed: 5 }],
   },
-  trackTheme: {
-    road: '#8a5a32', roadRough: 0.4, side: '#ece8df', pillar: '#e8e4dc',
-    barrierA: 0xc8302c, barrierB: 0xf4f1ea, embank: 0x9a6a3c,
-  },
-
   statics: [],
-  props: [],
-
-  evening: true, // banan har en kvällsvariant (level/evening.js), väljs med ◀▶ i banvalet
-  environment({ scene, world, RAPIER, track }) {
-    makeSea(scene, { sunDir: SUN });
-    makeHull(scene, world, RAPIER, { pool: POOL });
-    makeSuperstructure(scene, world, RAPIER);
-    addPortholes(scene, { pts: HOUSE.deck1.pts, y: 1.55, spacing: 2.2, skip: [-30, -18, -6, 6, 17].map((x) => [x, 0.9]) });
-    addLane(scene, track);
-
-    // Genvägen genom förpiken: egen plankväg och en täckt passage över mitten
-    for (const sc of track.shortcuts) {
-      const path = sc.path;
-      addLane(scene, path);
-      let i0 = -1, i1 = -1;
-      for (let i = 0; i < path.N - 1; i++) if (Math.abs(path.pts[i].z) < 6.6) { if (i0 < 0) i0 = i; i1 = i; }
-      if (i0 >= 0) addForepeak(scene, world, RAPIER, path, { i0, i1 });
-    }
-
-    // Kaptenens hörna vid starten: podium, jätteankare och tågvirke
-    addCaptainsCorner(scene, world, RAPIER, {
-      x: 30.6, z: -15.0,
-      anchor: { x: 35.6, z: -15.4, s: 1.25, lean: 0.12, chainTo: [38.6, 0.05, -13.6] },
-      coils: [{ x: 28.4, z: -15.6, r: 0.55 }, { x: 33.3, z: -16.0, r: 0.42, layers: 4 }],
-    });
-    // Bagage längs styrbords ytterkant
-    addLuggage(scene, world, RAPIER, [
-      { x: -19, z: -15.4, seed: 3, rot: 0.05 }, { x: 0.8, z: -15.6, seed: 8, rot: -0.04, w: 2.6 },
-      { x: -40.5, z: 15.0, seed: 5, rot: 0.1, w: 1.8 },
-    ]);
-    // Under promenadtaket (utan vallar): blomlådor mellan stolparna och
-    // flytvästkistor längs däckshuset håller bilarna kvar
-    {
-      const planters = [], chests = [];
-      for (let x = HOUSE.promenade.x0 + 2.5; x < 8; x += 4) planters.push({ x, z: 13.75, len: 3.3 });
-      for (const [x0, x1] of [[-29.2, -18.8], [-17.2, -6.8], [-5.2, 5.2], [6.8, 16.2]]) chests.push({ x: (x0 + x1) / 2, z: 7.8, len: x1 - x0 - 0.4 });
-      // Vid genvägens av- och påfart saknas vallar: kistor på ytterkanten
-      for (const sz of [-1, 1]) chests.push({ x: sz < 0 ? 33.8 : 36, z: sz * (Z + track.roadHalf + 0.3 + 0.25), len: sz < 0 ? 20.4 : 18 });
-      addDeckEdges(scene, world, RAPIER, { planters, chests });
-    }
-
-    // Relingar: skrovkanten (med kolliders), akterdäckets framkant, båtdäck,
-    // soldäck och promenadtaket
-    const inset = (pts) => offsetPolyline(pts, -0.12);
-    const { sunX, sunY } = SHIP;
-    const w0 = halfWidth(sunX) - 0.12;
-    const P = HOUSE.promenade;
-    const rails = [
-      { pts: inset(hullEdge(sunX, SHIP.tip)), y: 0, collider: true },
-      { pts: inset(hullEdge(sunX, SHIP.stern0 - SHIP.sternLen)), y: sunY, collider: true },
-      { pts: [[sunX + 0.15, -8.9], [sunX + 0.15, 8.9]], y: sunY, collider: true },
-      { pts: [[sunX + 0.15, 13.1], [sunX + 0.15, w0]], y: sunY, collider: true },
-      { pts: [[sunX + 0.15, -13.1], [sunX + 0.15, -w0]], y: sunY, collider: true },
-      { pts: [[20, -7.38], [-33.88, -7.38], [-33.88, 7.38], [P.x0, 7.38]], y: 2.8 },
-      { pts: [[P.x0, P.z0], [P.x0, P.z1 - 0.1], [P.x1, P.z1 - 0.1], [P.x1, P.z0]], y: P.y + 0.18 },
-      { pts: [[10, -6.4], [-29.9, -6.4], [-29.9, 6.4], [10, 6.4]], y: 5.4 },
-    ];
-    makeRailings(scene, world, RAPIER, rails);
-
-    // Livbåtar: styrbord hänger över banan, babord utanför promenaden
-    const boats = [];
-    for (const x of [-26, -18, -10, -2, 6]) boats.push({ x, z: -10, y: 3.75, davitZ: -7.05, deckY: 2.8 });
-    for (const x of [-24, -16, -8, 0, 8]) boats.push({ x, z: 15.9, y: 3.75, davitZ: 14.1, deckY: P.y + 0.18 });
-    addLifeboats(scene, boats);
-
-    // Solstolar
-    const chairs = [];
-    const row = (x0, x1, z, rot, y = 0, step = 1.3) => { for (let x = x0; x <= x1 + 1e-6; x += step) chairs.push({ x, z, y, rot }); };
-    row(-26.6, -20.1, 15.4, 0); row(-17.2, -10.7, 15.4, 0); row(-6.3, 1.5, 15.4, 0); row(4.6, 14, 15.4, 0);
-    row(-31, -24.5, -15.45, Math.PI); row(-14, -6.2, -15.45, Math.PI); row(9, 20.7, -15.45, Math.PI);
-    row(-50.3, -46.4, 6.45, Math.PI, sunY); row(-50.3, -46.4, -6.45, 0, sunY);
-    row(-28.5, -23.3, 4.4, 0, 5.4); row(-28.5, -23.3, -4.4, Math.PI, 5.4);
-    addDeckChairs(scene, world, RAPIER, chairs);
-
-    // Livbojar längs relingen (var fjortonde meter) och på promenadens stolpar
-    const rings = [];
-    const edge = inset(hullEdge(sunX, SHIP.tip));
-    let acc = 7;
-    for (let i = 1; i < edge.length; i++) {
-      const [x, z, nx, nz] = edge[i];
-      acc += Math.hypot(x - edge[i - 1][0], z - edge[i - 1][1]);
-      if (acc < 14 || Math.abs(x - 60) < 9) continue;
-      acc = 0;
-      rings.push({ x: x - nx * 0.1, y: 0.72, z: z - nz * 0.1, rot: Math.atan2(-nx, -nz) });
-    }
-    for (const x of [-19.5, -3.5, 12.5]) rings.push({ x, y: 1.4, z: P.posts - 0.13, rot: Math.PI });
-    addLifeRings(scene, rings);
-
-    addDeckGear(scene, world, RAPIER, {
-      bollards: [
-        { x: 40, z: 14.2 }, { x: 40, z: -14.2 }, { x: 24, z: 15.4 }, { x: 24, z: -15.4 },
-        { x: -38, z: 15.3 }, { x: -38, z: -15.3 }, { x: -58.3, z: 0, y: sunY, rot: Math.PI / 2 },
-      ],
-      coils: [{ x: 42.3, z: 14.4 }, { x: 42.3, z: -14.4 }, { x: -35.8, z: 15.4 }, { x: -35.8, z: -15.4 }],
-      vents: [
-        { x: 40, z: 5, rot: Math.PI }, { x: 40, z: -5, rot: Math.PI }, { x: 28.5, z: 5.6, rot: Math.PI }, { x: 28.5, z: -5.6, rot: Math.PI },
-        { x: -10, z: 4.4, y: 5.4, h: 1.6, rot: Math.PI }, { x: -10, z: -4.4, y: 5.4, h: 1.6, rot: Math.PI },
-        { x: 4, z: 4.6, y: 5.4, h: 1.2 }, { x: 4, z: -4.6, y: 5.4, h: 1.2 },
-      ],
-      hatches: [{ x: 34, z: 0, w: 6, d: 4.4 }],
-      masts: [{ x: 54.5, z: 0, h: 13 }],
-      windlass: { x: 51.2, z: 0 },
-      flag: { x: -59.2, z: 0, y: sunY },
-      bunting: [
-        { from: [54.5, 13, 0], to: [14, 12.4, 0], sag: 1.9 },
-        { from: [54.5, 13, 0], to: [75.2, 1.15, 0], sag: 0.5 },
-      ],
-    });
-
-    // Badbollar som bilarna kan putta runt
-    const loose = [];
-    loose.push(addBeachBall(scene, world, RAPIER, { x: -47, z: -7.6, y: sunY, r: 0.3 }));
-    loose.push(addBeachBall(scene, world, RAPIER, { x: 37, z: 6.8, r: 0.32 }));
-    return loose.filter((p) => p && p.body);
-  },
+  props: [{ kind: 'bigball', at: 0.25, lateral: 1.0, color: 0xd83a2a }, { kind: 'ball', at: 0.13, lateral: -1.2, color: 0x2a7ac8 }, { kind: 'can', at: 0.5, lateral: 1.25, color: 0xb8bcc0 }, { kind: 'can', at: 0.503, lateral: 1.1, color: 0xb8bcc0 }],
+  environment({ scene, world, RAPIER, track }) { return buildKryssaren({ scene, world, RAPIER, track, night: this.night }); },
 };

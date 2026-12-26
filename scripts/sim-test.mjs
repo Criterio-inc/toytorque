@@ -657,7 +657,7 @@ if (!only || only === 'vapen') {
 
 // 11. Genväg: en datorförare som alltid tar nivåns genväg ska gå i mål
 // snabbare än utan genvägen, utan att missa checkpoints eller fastna
-for (const level of [lagret, spokstaden, kryssaren]) {
+for (const level of [lagret, spokstaden]) {
   if (only) break;
   const own = level.track.shortcuts || [];
   const without = { ...level, track: { ...level.track, shortcuts: [] } };
@@ -720,7 +720,7 @@ if (!only || only === 'genvag') {
   const SKILLS = [0.93, 0.95, 0.97];
   const median = (rs) => [...rs].sort((a, b) => a.time - b.time)[1];
   const runs = (level) => SKILLS.map((sk) => runSc(level, sk));
-  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']]]) {
+  for (const [level, names] of [[kvarteret, ['grusgången', 'garaget']], [lagret, ['facket']], [vaningen, ['badrummet']], [saluhallen, ['lagret']], [granden, ['bageriet']], [verkstaden, ['smörjgropen']], [varvet, ['flytbryggan']], [museet, ['personalgången']], [leksaksaffaren, ['tågbordet']], [kryssaren, ['tvättstugan']]]) {
     const bases = runs(withChance(level, -1)), base = median(bases);
     names.forEach((name, k) => {
       const rs = runs(withChance(level, k)), r = median(rs);
@@ -863,7 +863,7 @@ if (!only || only === 'dosering') {
     `Raketen bästa varv plan ${flat.best.toFixed(2)} s, doserad 15° ${banked.best.toFixed(2)} s, kurvfart i profilen ${flat.v.toFixed(1)} → ${banked.v.toFixed(1)} m/s`);
   // Nivåerna: minst en doserad kurva och verklig höjdskillnad. Banorna genom rum
   // och gränder går på byggda golv, och ett golv lutar inte. Där räcker hoppet.
-  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren'];
+  const PLAN = ['vaningen', 'saluhallen', 'ormen', 'granden', 'verkstaden', 'varvet', 'museet', 'leksaksaffaren', 'kryssaren'];
   const info = ALL_LEVELS.map((level) => {
     const T = buildTrackData(level.track);
     let maxBank = 0, lo = Infinity, hi = -Infinity;

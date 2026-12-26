@@ -23,7 +23,7 @@ export const BLURB = {
   varvet: 'Varvet. Ett träbåtsvarv vid vattnet: genom båthuset, ut på bryggan, upp för slipen, under skutan i varvshallen och bort genom segelloftet. Genvägen går över flytbryggan, och den är både smal och gungig.',
   lagret: 'Leksakslagret. Breda gångar utan påkörningsskydd, där pallställen är kanterna. Ett hopp från en körbrygga, en tom kartong att köra igenom och en genväg genom ett tomt fack under truckens pall.',
   spokstaden: 'Spökstaden. Öppen öken utan kantvallar: västerngatan, ner genom bäckens ravin, sandvallen och upp på den smala åsen med stup åt båda sidor, och sist gruvtunneln. Ladan är en genväg.',
-  kryssaren: 'Kryssaren. Kappkörning på öppet däck mellan relingen och däckshuset, upp till soldäcket och genom promenaden.',
+  kryssaren: 'En gammal ångare i låg sol: promenaddäcket under livbåtarna, hoppet från lastluckan, matsalen, byssan, maskinrummet och hyttkorridoren.',
   tradgarden: 'Trädgården. Palmhuset på riktigt kuperad mark: uppför slänten till den höga terrassen, ner i hålvägen och under stenbron, och sedan över samma bro ett halvt varv senare. Två doserade kurvor och låga häckar i svängarna.',
   leksaksaffaren: 'Leksaksaffären. Efter stängning mellan plåtrobotar, nallar och dockskåp: hopp från klossborgens vindbrygga och genväg under tågbordet.',
   museet: 'Museet. Efter stängning: röda mattan genom dinosauriens bröstkorg, gravkammaren med målade pelare, riddarsalen, ett hopp från månlandaren i rymdsalen och in under valen. Genvägen är personalgången, i slalom mellan städvagnar och skåp.',
